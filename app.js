@@ -35,11 +35,12 @@ const CONFIG_DESCRIPTIONS = {
 
 // El orden importa para migrar los datos de la v1 (guardaban el índice del alimento).
 // Valores por 100 g (unidad "g") o por unidad (unidad "unidad").
+// Estado solo cuando el nombre lo indica; fibra/azúcares/fuente solo si están verificados.
 const DEFAULT_FOODS = [
-  ['pollo-crudo', 'Pechuga de pollo cruda', 'g', 120, 23, 0, 2.6],
-  ['arroz-cocido', 'Arroz blanco cocido', 'g', 130, 2.7, 28.2, 0.3],
-  ['lentejas-cocidas', 'Lentejas sancochadas', 'g', 116, 9, 20.1, 0.4],
-  ['avena-seca', 'Avena seca', 'g', 389, 16.9, 66.3, 6.9],
+  ['pollo-crudo', 'Pechuga de pollo cruda', 'g', 120, 23, 0, 2.6, 'crudo'],
+  ['arroz-cocido', 'Arroz blanco cocido', 'g', 130, 2.7, 28.2, 0.3, 'cocido'],
+  ['lentejas-cocidas', 'Lentejas sancochadas', 'g', 116, 9, 20.1, 0.4, 'cocido', 7.9, 1.8, Nutrition.SOURCE_NOTES['lentejas-cocidas'].source],
+  ['avena-seca', 'Avena seca', 'g', 389, 16.9, 66.3, 6.9, 'crudo'],
   ['huevo', 'Huevo entero', 'unidad', 72, 6.3, 0.4, 4.8],
   ['clara-huevo', 'Clara de huevo', 'unidad', 17, 3.6, 0.2, 0],
   ['pan-frances', 'Pan francés', 'g', 277, 8.4, 62.9, 0.2],
@@ -47,7 +48,8 @@ const DEFAULT_FOODS = [
   ['atun-agua', 'Atún al agua escurrido', 'g', 116, 25.5, 0, 0.8],
   ['aceite-oliva', 'Aceite de oliva', 'g', 884, 0, 0, 100],
   ['verduras', 'Verduras variadas', 'g', 30, 2, 5, 0.3]
-].map(([id, name, unit, k, p, c, f]) => ({ id, name, unit, k, p, c, f, active: true }));
+].map(([id, name, unit, k, p, c, f, state = '', fiber = null, sugar = null, source = '']) =>
+  ({ id, name, unit, k, p, c, f, fiber, sugar, state, source, active: true }));
 
 // Rutina inicial: se copia a la hoja Rutina al crearla y luego se edita allí.
 const DEFAULT_ROUTINE = [
@@ -86,11 +88,11 @@ const DEFAULT_ROUTINE = [
 // ---------- Utilidades ----------
 
 const $ = id => document.getElementById(id);
-const round1 = n => Math.round((Number(n) || 0) * 10) / 10;
+const { round1, fmt1, fmtInt } = Nutrition;
 const nowIso = () => new Date().toISOString();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const newId = () => (window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-const numOrNull = v => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
+const numOrNull = Nutrition.toNumberOrNull;
 
 function dateKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -464,22 +466,9 @@ const goal = m => Number(db.config[m.goal]) || DEFAULT_CONFIG[m.goal];
 const activeFoods = () => db.foods.filter(f => f.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 const entriesOn = key => db.entries.filter(e => e.date === key);
 
-function macrosFor(food, amount) {
-  const factor = food.unit === 'unidad' ? amount : amount / 100;
-  const extras = EXTRAS.map(x => [x.id, food[x.id] == null || food[x.id] === '' ? null : round1(food[x.id] * factor)]);
-  return Object.fromEntries([...MACROS.map(m => [m.id, round1(food[m.id] * factor)]), ...extras]);
-}
-
-const hasValue = v => v !== null && v !== undefined && v !== '';
-
-function totals(list) {
-  const t = { k: 0, p: 0, c: 0, f: 0, fiber: 0, sugar: 0, missing: { fiber: 0, sugar: 0 } };
-  list.forEach(e => {
-    MACROS.forEach(m => { t[m.id] += Number(e[m.id]) || 0; });
-    EXTRAS.forEach(x => { if (hasValue(e[x.id])) t[x.id] += Number(e[x.id]); else t.missing[x.id]++; });
-  });
-  return t;
-}
+// Cálculos en nutrition.js: sin redondeo interno y sin convertir datos faltantes en 0.
+const { macrosFor, totals } = Nutrition;
+const hasValue = Nutrition.isKnown;
 
 function weekKeys() {
   const dow = (selectedDate.getDay() + 6) % 7;
@@ -854,7 +843,8 @@ function renderMetrics() {
     // Solo exceder las calorías es una alerta; más proteína no es un problema.
     const over = m.id === 'k' && pct > 105;
     const goalText = over ? `Meta: ${g} ${m.unit} · excedido por ${round1(t[m.id] - g)}` : `Meta: ${g} ${m.unit} · faltan ${Math.max(0, round1(g - t[m.id]))}`;
-    return `<div class="metric m-${m.id}${over ? ' over' : ''}"><small>${m.label}</small><b>${round1(t[m.id])} <small>${m.unit}</small></b>` +
+    const missing = t.missing[m.id] ? ` <small class="muted">(${t.missing[m.id]} sin dato)</small>` : '';
+    return `<div class="metric m-${m.id}${over ? ' over' : ''}"><small>${m.label}</small><b>${round1(t[m.id])} <small>${m.unit}</small></b>${missing}` +
       `<small class="goal">${goalText}</small>` +
       `<div class="bar" role="progressbar" aria-label="${m.label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, pct))}"><span style="width:${Math.min(100, pct)}%"></span></div></div>`;
   }).join('') + extrasLine(t);
@@ -891,22 +881,26 @@ function extrasLine(t) {
   return `<div class="extras">${parts.join('')}</div>`;
 }
 
+const ORPHAN_MEAL = 'Sin comida asignada';
+
 function renderMeals() {
-  const day = entriesOn(dateKey(selectedDate));
+  const day = Nutrition.dayBreakdown(entriesOn(dateKey(selectedDate)), MEALS);
+  if (!day.consistent) console.error('FitTracker: los totales por comida no suman el total del día', day);
   $('dayLabel').textContent = selectedDate.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const cards = MEALS.map((meal, i) => {
-    const list = day.filter(e => e.meal === meal);
+  const card = (meal, i, list, t) => {
     const items = list.length
-      ? list.map(e => `<div class="entry"><div>${esc(e.food)}<br><small>${esc(e.amount)} ${esc(e.unit)} · ${Math.round(e.k)} kcal · ${round1(e.p)} g proteína</small></div>` +
+      ? list.map(e => `<div class="entry"><div>${esc(e.food)}${e.meal !== meal ? ` <small class="muted">(${esc(e.meal) || 'sin comida'})</small>` : ''}<br><small>${esc(e.amount)} ${esc(e.unit)} · ${fmtInt(e.k, ' kcal')} · ${fmt1(e.p, ' g')} proteína</small></div>` +
           `<div class="actions"><button class="secondary" data-edit="${esc(e.id)}" aria-label="Editar cantidad de ${esc(e.food)}">✎</button>` +
           `<button class="danger" data-del="${esc(e.id)}" aria-label="Eliminar ${esc(e.food)}">×</button></div></div>`).join('')
       : `<button class="secondary add-meal" data-add-meal="${esc(meal)}">＋ Agregar</button>`;
-    const t = totals(list);
     const macros = list.length
       ? `<div class="meal-macros"><span>P ${round1(t.p)} g</span><span>C ${round1(t.c)} g</span><span>G ${round1(t.f)} g</span></div>`
       : '';
-    return `<details class="meal collapsible" style="order:${i}" data-meal="${esc(meal)}"${closedMeals.has(meal) ? '' : ' open'}><summary><div><div class="row"><b>${meal}</b>${list.length ? `<small>${Math.round(t.k)} kcal</small>` : ''}</div>${macros}</div></summary>${items}</details>`;
-  });
+    return `<details class="meal collapsible" style="order:${i}" data-meal="${esc(meal)}"${closedMeals.has(meal) ? '' : ' open'}><summary><div><div class="row"><b>${esc(meal)}</b>${list.length ? `<small>${Math.round(t.k)} kcal</small>` : ''}</div>${macros}</div></summary>${items}</details>`;
+  };
+  const cards = MEALS.map((meal, i) => card(meal, i, day.byMeal[meal], day.mealTotals[meal]));
+  // Registros con una comida desconocida (p. ej. editada a mano en la hoja): suman al día, así que se muestran.
+  if (day.orphans.length) cards.push(card(ORPHAN_MEAL, MEALS.length, day.orphans, day.orphanTotals));
   $('meals').innerHTML = cards.join('');
 }
 
@@ -946,13 +940,18 @@ function renderWeights() {
 
 const normalizeText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const stateTag = f => { const s = Nutrition.normalizeState(f.state); return s ? ` <small class="muted">· ${Nutrition.STATES[s]}</small>` : ''; };
+// Solo informa: nunca cambia las kcal declaradas por la fuente.
+const alertTag = a => (a.level === 'warn' ? ` <span title="${esc(a.messages.join('\n'))}" aria-label="Revisar: ${esc(a.messages.join('. '))}">⚠️</span>` : '');
+const alertText = a => (a.level ? `${a.level === 'warn' ? '⚠️ Revisar' : 'ℹ️'}: ${a.messages.join(' ')}` : '');
+
 function renderFoodTable() {
   const foods = activeFoods();
   const query = normalizeText($('foodSearch').value.trim());
   const shown = query ? foods.filter(f => normalizeText(f.name).includes(query)) : foods;
   $('foodCount').textContent = `(${foods.length})`;
-  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}</td><td>${f.unit === 'unidad' ? 'por unidad' : 'por 100 g'}</td>` +
-    `<td>${round1(f.k)}</td><td>${round1(f.p)} g</td><td>${round1(f.c)} g</td><td>${round1(f.f)} g</td>` +
+  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}${stateTag(f)}${alertTag(Nutrition.foodAlerts(f))}</td><td>${f.unit === 'unidad' ? 'por unidad' : 'por 100 g'}</td>` +
+    `<td>${fmt1(f.k)}</td><td>${fmt1(f.p, ' g')}</td><td>${fmt1(f.c, ' g')}</td><td>${fmt1(f.f, ' g')}</td>` +
     `<td>${hasValue(f.fiber) ? round1(f.fiber) + ' g' : '—'}</td><td>${hasValue(f.sugar) ? round1(f.sugar) + ' g' : '—'}</td>` +
     `<td><div class="actions"><button class="secondary" data-edit-food="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">✎</button>` +
     `<button class="danger" data-hide-food="${esc(f.id)}" aria-label="Eliminar ${esc(f.name)}">🗑</button></div></td></tr>`).join('')
@@ -982,6 +981,9 @@ function updateUnit(resetAmount) {
   const changed = $('unit').value !== food.unit;
   $('unit').value = food.unit;
   if (resetAmount || changed) $('amount').value = food.unit === 'unidad' ? 3 : 100;
+  const note = [Nutrition.stateNote(food), alertText(Nutrition.foodAlerts(food))].filter(Boolean).join(' ');
+  $('foodHint').textContent = note;
+  $('foodHint').hidden = !note;
 }
 
 function fillForms() {
@@ -1015,7 +1017,8 @@ function loadCatalog() {
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(data => {
       catalog = data.foods.map(([code, name, group, k, p, c, f, fiber]) => ({
-        code, name, group: data.groups[group], k, p, c, f, fiber, search: normalizeText(name)
+        code, id: catalogId(code), name, group: data.groups[group], k, p, c, f, fiber, unit: 'g',
+        source: `Tabla Peruana INS · ${code}`, search: normalizeText(name)
       }));
       renderCatalog();
     })
@@ -1039,7 +1042,7 @@ function renderCatalog() {
   const mine = new Set(activeFoods().map(f => f.id));
   const val = (v, unit = ' g') => (hasValue(v) ? round1(v) + unit : '—');
   $('tpcaResults').innerHTML = matches.length ? matches.map(x => `<div class="tpca-item"><div><b>${esc(x.name)}</b>` +
-    `<small>${esc(x.group)} · ${val(x.k, ' kcal')} · P ${val(x.p)} · C ${val(x.c)} · G ${val(x.f)} · Fibra ${val(x.fiber)}</small></div>` +
+    `<small>${esc(x.group)} · ${val(x.k, ' kcal')} · P ${val(x.p)} · C ${val(x.c)} · G ${val(x.f)} · Fibra ${val(x.fiber)}${alertTag(Nutrition.foodAlerts(x))}</small></div>` +
     (mine.has(catalogId(x.code))
       ? '<span class="tpca-added">✓ En tu lista</span>'
       : `<button class="secondary" data-tpca="${esc(x.code)}" aria-label="Agregar ${esc(x.name)}">+ Agregar</button>`) +
@@ -1052,14 +1055,17 @@ function addFromCatalog(code) {
   if (!x) return;
   const id = catalogId(code);
   const existing = db.foods.find(f => f.id === id);
-  change('Alimentos', {
-    ...(existing || {}), id, name: x.name, unit: 'g', k: x.k ?? 0, p: x.p ?? 0, c: x.c ?? 0, f: x.f ?? 0,
-    fiber: x.fiber, sugar: existing?.sugar ?? null, source: `Tabla Peruana INS · ${code}`, active: true
-  });
+  // Un dato que la tabla no trae queda como null (sin dato), no como 0.
+  const food = {
+    ...(existing || {}), id, name: x.name, unit: 'g', k: x.k ?? null, p: x.p ?? null, c: x.c ?? null, f: x.f ?? null,
+    fiber: x.fiber ?? null, sugar: existing?.sugar ?? null, state: Nutrition.normalizeState(existing?.state) || Nutrition.inferState(x.name),
+    source: x.source, active: true
+  };
+  change('Alimentos', food);
   $('food').value = id;
   updateUnit(true);
   renderCatalog();
-  $('tpcaStatus').textContent = `Agregado: ${x.name}. Ya está elegido en "Registrar alimento".`;
+  $('tpcaStatus').textContent = [`Agregado: ${x.name}. Ya está elegido en "Registrar alimento".`, alertText(Nutrition.foodAlerts(food))].filter(Boolean).join(' ');
 }
 
 // ---------- Código de barras ----------
@@ -1319,6 +1325,7 @@ function startFoodEdit(id) {
   $('foodName').value = food.name;
   $('foodUnit').value = food.unit;
   Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(food[k]) ? food[k] : ''; });
+  $('foodState').value = Nutrition.normalizeState(food.state);
   $('foodFormTitle').textContent = `Editar: ${food.name}`;
   $('foodSubmit').textContent = 'Guardar cambios';
   $('foodCancel').hidden = false;
@@ -1340,10 +1347,13 @@ function saveFood() {
   if (!name) return;
   const values = {
     name, unit: $('foodUnit').value,
-    k: numOrNull($('foodK').value) || 0, p: numOrNull($('foodP').value) || 0,
-    c: numOrNull($('foodC').value) || 0, f: numOrNull($('foodF').value) || 0,
-    fiber: numOrNull($('foodFiber').value), sugar: numOrNull($('foodSugar').value)
+    k: numOrNull($('foodK').value), p: numOrNull($('foodP').value),
+    c: numOrNull($('foodC').value), f: numOrNull($('foodF').value),
+    fiber: numOrNull($('foodFiber').value), sugar: numOrNull($('foodSugar').value),
+    state: Nutrition.normalizeState($('foodState').value)
   };
+  const warning = alertText(Nutrition.foodAlerts({ id: editingFoodId, ...values }));
+  if (warning) toast(warning, 9000);
   const old = editingFoodId && db.foods.find(f => f.id === editingFoodId);
   if (!old) {
     change('Alimentos', { id: `${slug(name) || 'alimento'}-${Math.random().toString(36).slice(2, 6)}`, ...values, source: pendingFoodSource || 'Manual', active: true });
@@ -1360,7 +1370,7 @@ function saveFood() {
   const past = db.entries.filter(e => e.foodId === food.id && e.unit === food.unit);
   if (past.length && (valuesChanged || old.name !== name) &&
       confirm(`¿Actualizar también ${past.length} registro${past.length > 1 ? 's' : ''} anterior${past.length > 1 ? 'es' : ''} de ${name} con los nuevos valores?`)) {
-    change('Registros', past.map(e => ({ ...e, food: name, ...macrosFor(food, e.amount) })));
+    change('Registros', past.map(e => ({ ...e, food: name, state: Nutrition.normalizeState(food.state), ...macrosFor(food, e.amount) })));
   }
   resetFoodForm();
 }
@@ -1372,10 +1382,9 @@ function editEntry(id) {
   if (input === null) return;
   const amount = numOrNull(input);
   if (!(amount > 0)) { alert('Cantidad inválida'); return; }
+  // Si el alimento cambió de base (g ↔ unidad) o ya no existe, se escala desde el propio registro.
   const food = db.foods.find(f => f.id === e.foodId);
-  const scale = v => (hasValue(v) ? round1(v * amount / e.amount) : null);
-  const macros = food ? macrosFor(food, amount) : Object.fromEntries([...MACROS, ...EXTRAS].map(m => [m.id, scale(e[m.id])]));
-  change('Registros', { ...e, amount, ...macros });
+  change('Registros', { ...e, amount, ...Nutrition.rescaleEntry(e, food, amount) });
 }
 
 function deleteEntry(id) {
@@ -1523,7 +1532,7 @@ function bindEvents() {
     if (!food || !(amount > 0)) return;
     change('Registros', {
       id: newId(), date: dateKey(selectedDate), meal: $('meal').value, foodId: food.id, food: food.name,
-      amount, unit: food.unit, ...macrosFor(food, amount), notes: '', deleted: false
+      amount, unit: food.unit, state: Nutrition.normalizeState(food.state), ...macrosFor(food, amount), notes: '', deleted: false
     });
   };
 

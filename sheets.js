@@ -16,14 +16,14 @@ const GSheets = (() => {
       key: 'id',
       fields: [['id', 'ID'], ['name', 'Nombre'], ['unit', 'Unidad'], ['k', 'Kcal'], ['p', 'Proteína (g)'],
         ['c', 'Carbohidratos (g)'], ['f', 'Grasas (g)'], ['active', 'Activo'], ['updatedAt', 'ActualizadoEn'],
-        ['fiber', 'Fibra (g)'], ['sugar', 'Azúcares (g)'], ['source', 'Fuente']]
+        ['fiber', 'Fibra (g)'], ['sugar', 'Azúcares (g)'], ['source', 'Fuente'], ['state', 'Estado']]
     },
     Registros: {
       key: 'id',
       fields: [['id', 'ID'], ['date', 'Fecha'], ['meal', 'Comida'], ['foodId', 'AlimentoID'], ['food', 'Alimento'],
         ['amount', 'Cantidad'], ['unit', 'Unidad'], ['k', 'Kcal'], ['p', 'Proteína (g)'], ['c', 'Carbohidratos (g)'],
         ['f', 'Grasas (g)'], ['notes', 'Notas'], ['createdAt', 'CreadoEn'], ['updatedAt', 'ActualizadoEn'],
-        ['deleted', 'Eliminado'], ['fiber', 'Fibra (g)'], ['sugar', 'Azúcares (g)']]
+        ['deleted', 'Eliminado'], ['fiber', 'Fibra (g)'], ['sugar', 'Azúcares (g)'], ['state', 'Estado']]
     },
     Peso: {
       key: 'date',
@@ -194,7 +194,13 @@ const GSheets = (() => {
     if (field === 'deleted') return v === true || String(v).toUpperCase() === 'TRUE';
     if (field === 'active') return !(v === false || String(v).toUpperCase() === 'FALSE');
     if (DATE_FIELDS.has(field) && typeof v === 'number') return serialToDate(v);
-    if (NUMERIC.has(field)) return v === '' || v == null ? null : Number(v);
+    // Vacío o texto no numérico = dato desconocido (null), nunca 0 ni NaN.
+    if (NUMERIC.has(field)) {
+      const raw = typeof v === 'string' ? v.trim().replace(',', '.') : v;
+      if (raw === '' || raw == null || typeof raw === 'boolean') return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    }
     return v == null ? '' : v;
   }
 

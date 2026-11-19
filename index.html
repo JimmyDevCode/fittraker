@@ -164,6 +164,7 @@
       <div><label for="unit">Unidad</label><input id="unit" disabled></div>
       <button type="submit">Agregar</button>
     </form>
+    <p class="hint" id="foodHint" role="status" hidden></p>
     <p class="hint">Pollo en crudo · arroz y lentejas cocidos · avena seca · huevos por unidad. Los valores nutricionales son aproximados.</p>
     <div class="add-tools">
       <button type="button" class="secondary" id="openCatalog">🇵🇪 Buscar en Tabla Peruana</button>
@@ -248,6 +249,7 @@
     <form class="form auto" id="foodForm">
       <div class="wide"><label for="foodName">Nombre</label><input id="foodName" maxlength="100" required></div>
       <div><label for="foodUnit">Base</label><select id="foodUnit"><option value="g">por 100 g</option><option value="unidad">por unidad</option></select></div>
+      <div><label for="foodState">Estado</label><select id="foodState"><option value="">No indicado</option><option value="crudo">Crudo / seco</option><option value="cocido">Cocido / listo</option></select></div>
       <div><label for="foodK">Kcal</label><input id="foodK" type="number" step="0.1" min="0" required></div>
       <div><label for="foodP">Proteína (g)</label><input id="foodP" type="number" step="0.1" min="0" required></div>
       <div><label for="foodC">Carbohidratos (g)</label><input id="foodC" type="number" step="0.1" min="0" required></div>
@@ -335,6 +337,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>
 <script src="sheets.js"></script>
+<script src="nutrition.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
