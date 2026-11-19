@@ -180,12 +180,16 @@
     },
     'tpca-f88': {
       suspicious: true,
-      note: 'INS lo marca con ** (dato imputado de una tabla extranjera). Tiene 15.4 g de proteína, menos que la carne cruda ' +
-        '(F35: 21.3 g), y 6.1 g de carbohidratos: parece una preparación y no carne frita sola. Verifícalo antes de usarlo.'
+      note: 'Tiene menos proteína que la carne cruda (15.4 g vs 21.3 g) y 6.1 g de carbohidratos, que la carne sola no tiene: ' +
+        'revisa el dato antes de usarlo.'
     }
   };
 
-  const isImputedIns = food => /Tabla Peruana/.test(food?.source || '') && /\*/.test(food?.name || '');
+  // El INS marca con * o ** los valores que no analizó en Perú y tomó de tablas extranjeras.
+  // Se reconoce por la fuente o por el id de catálogo (alimentos agregados antes de guardar la fuente).
+  const isImported = food => (/Tabla Peruana/.test(food?.source || '') || /^tpca-/.test(food?.id || '')) &&
+    /\*\s*$/.test(food?.name || '');
+  const IMPORTED_NOTE = 'No medido en Perú: el INS tomó este dato de una tabla extranjera y puede no ser exacto.';
 
   // Devuelve { level: 'warn' | 'info' | '', messages: [] } para mostrar sin modificar nada.
   function foodAlerts(food) {
@@ -196,13 +200,13 @@
     if (check.status === 'inconsistent' || check.status === 'incomplete') warn.push(...check.reasons);
     else if (check.status === 'explained') info.push(`Kcal ${check.reasons[0]}.`);
     if (known?.note) (known.suspicious ? warn : info).push(known.note);
-    else if (isImputedIns(food)) info.push('Dato imputado por el INS de una tabla extranjera (*).');
+    if (isImported(food)) info.push(IMPORTED_NOTE);
     return { level: warn.length ? 'warn' : info.length ? 'info' : '', messages: [...warn, ...info], check };
   }
 
   return {
     MACRO_IDS, EXTRA_IDS, NUTRIENT_IDS, STATES, SOURCE_NOTES,
     isKnown, toNumberOrNull, clean, round1, fmt1, fmtInt, portionFactor, macrosFor, rescaleEntry, totals,
-    dayBreakdown, energyModels, energyCheck, normalizeState, inferState, stateNote, foodAlerts
+    dayBreakdown, energyModels, energyCheck, normalizeState, inferState, stateNote, isImported, foodAlerts
   };
 });

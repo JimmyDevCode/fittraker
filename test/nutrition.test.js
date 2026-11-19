@@ -184,7 +184,7 @@ test('stateNote: no asume el estado si no está indicado', () => {
 test('foodAlerts: F88 se marca para revisar y las lentejas informan su fuente', () => {
   const carne = N.foodAlerts(CARNE);
   assert.equal(carne.level, 'warn');
-  assert.match(carne.messages.join(' '), /imputado/);
+  assert.match(carne.messages.join(' '), /No medido en Perú/);
   const lent = N.foodAlerts(LENTEJAS);
   assert.equal(lent.level, 'info');
   assert.match(lent.messages.join(' '), /3\.47/);
@@ -201,4 +201,12 @@ test('Tabla Peruana: todos los registros se evalúan sin errores y los faltantes
   });
   assert.equal(counts.incomplete, 44);
   assert.ok(counts.explained > 300, JSON.stringify(counts));
+});
+
+test('isImported: solo alimentos INS con * o ** al final del nombre', () => {
+  assert.equal(N.isImported(CARNE), true);
+  assert.equal(N.isImported({ id: 'tpca-f88', name: 'Res, carne frita**' }), true); // sin campo source (registros antiguos)
+  assert.equal(N.isImported({ id: 'tpca-x1', name: 'Papa amarilla*', source: 'Tabla Peruana INS · X1' }), true);
+  assert.equal(N.isImported(TALLARIN), false);
+  assert.equal(N.isImported({ id: 'mio', name: 'Mi receta**', source: '' }), false);
 });

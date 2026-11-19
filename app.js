@@ -942,6 +942,7 @@ const normalizeText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u0
 
 const stateTag = f => { const s = Nutrition.normalizeState(f.state); return s ? ` <small class="muted">· ${Nutrition.STATES[s]}</small>` : ''; };
 // Solo informa: nunca cambia las kcal declaradas por la fuente.
+const importedTag = f => (Nutrition.isImported(f) ? ' <small class="muted">· No medido en Perú</small>' : '');
 const alertTag = a => (a.level === 'warn' ? ` <span title="${esc(a.messages.join('\n'))}" aria-label="Revisar: ${esc(a.messages.join('. '))}">⚠️</span>` : '');
 const alertText = a => (a.level ? `${a.level === 'warn' ? '⚠️ Revisar' : 'ℹ️'}: ${a.messages.join(' ')}` : '');
 
@@ -950,7 +951,7 @@ function renderFoodTable() {
   const query = normalizeText($('foodSearch').value.trim());
   const shown = query ? foods.filter(f => normalizeText(f.name).includes(query)) : foods;
   $('foodCount').textContent = `(${foods.length})`;
-  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}${stateTag(f)}${alertTag(Nutrition.foodAlerts(f))}</td><td>${f.unit === 'unidad' ? 'por unidad' : 'por 100 g'}</td>` +
+  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}${stateTag(f)}${importedTag(f)}${alertTag(Nutrition.foodAlerts(f))}</td><td>${f.unit === 'unidad' ? 'por unidad' : 'por 100 g'}</td>` +
     `<td>${fmt1(f.k)}</td><td>${fmt1(f.p, ' g')}</td><td>${fmt1(f.c, ' g')}</td><td>${fmt1(f.f, ' g')}</td>` +
     `<td>${hasValue(f.fiber) ? round1(f.fiber) + ' g' : '—'}</td><td>${hasValue(f.sugar) ? round1(f.sugar) + ' g' : '—'}</td>` +
     `<td><div class="actions"><button class="secondary" data-edit-food="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">✎</button>` +
@@ -1041,7 +1042,7 @@ function renderCatalog() {
     .slice(0, 30);
   const mine = new Set(activeFoods().map(f => f.id));
   const val = (v, unit = ' g') => (hasValue(v) ? round1(v) + unit : '—');
-  $('tpcaResults').innerHTML = matches.length ? matches.map(x => `<div class="tpca-item"><div><b>${esc(x.name)}</b>` +
+  $('tpcaResults').innerHTML = matches.length ? matches.map(x => `<div class="tpca-item"><div><b>${esc(x.name)}</b>${importedTag(x)}` +
     `<small>${esc(x.group)} · ${val(x.k, ' kcal')} · P ${val(x.p)} · C ${val(x.c)} · G ${val(x.f)} · Fibra ${val(x.fiber)}${alertTag(Nutrition.foodAlerts(x))}</small></div>` +
     (mine.has(catalogId(x.code))
       ? '<span class="tpca-added">✓ En tu lista</span>'
