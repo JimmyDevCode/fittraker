@@ -1,4 +1,4 @@
-import * as Nutrition from './nutrition.js';
+import * as Nutrition from './nutrition.ts';
 
 export const STORE_KEY = 'fittracker-v2';
 export const LEGACY_KEY = 'fittracker-v1';
@@ -9,26 +9,21 @@ export const TIPS_KEY = 'fittracker-tips-vistos';
 export const MEALS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena'];
 export const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const TABLES = ['Alimentos', 'Config', 'Registros', 'Peso', 'Rutina', 'Series'];
-/** @type {Record<string, string>} */
-export const KEY_FIELD = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id' };
-/** @type {{ id: MacroId, label: string, unit: string, goal: string }[]} */
-export const MACROS = [
+export const KEY_FIELD: Record<string, string> = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id' };
+export const MACROS: { id: MacroId, label: string, unit: string, goal: string }[] = [
   { id: 'k', label: 'Calorías', unit: 'kcal', goal: 'meta_kcal' },
   { id: 'p', label: 'Proteína', unit: 'g', goal: 'meta_proteina' },
   { id: 'c', label: 'Carbohidratos', unit: 'g', goal: 'meta_carbohidratos' },
   { id: 'f', label: 'Grasas', unit: 'g', goal: 'meta_grasas' }
 ];
 // Opcionales y sin meta: solo se suman si el alimento tiene el dato.
-/** @type {{ id: NutrientId, label: string, icon: string }[]} */
-export const EXTRAS = [
+export const EXTRAS: { id: NutrientId, label: string, icon: string }[] = [
   { id: 'fiber', label: 'Fibra', icon: '🌾' },
   { id: 'sugar', label: 'Azúcares', icon: '🍬' }
 ];
 export const CONFIG_FIELDS = ['meta_kcal', 'meta_proteina', 'meta_carbohidratos', 'meta_grasas', 'altura_m', 'peso_inicial_kg', 'meta_sesiones_semana'];
-/** @type {Record<string, number>} */
-export const DEFAULT_CONFIG = { meta_kcal: 2200, meta_proteina: 160, meta_carbohidratos: 220, meta_grasas: 73, altura_m: 1.7, peso_inicial_kg: 87, meta_sesiones_semana: 4 };
-/** @type {Record<string, string>} */
-export const CONFIG_DESCRIPTIONS = {
+export const DEFAULT_CONFIG: Record<string, number> = { meta_kcal: 2200, meta_proteina: 160, meta_carbohidratos: 220, meta_grasas: 73, altura_m: 1.7, peso_inicial_kg: 87, meta_sesiones_semana: 4 };
+export const CONFIG_DESCRIPTIONS: Record<string, string> = {
   meta_kcal: 'Meta diaria de calorías (kcal)',
   meta_proteina: 'Meta diaria de proteína (g)',
   meta_carbohidratos: 'Meta diaria de carbohidratos (g)',
@@ -41,8 +36,7 @@ export const CONFIG_DESCRIPTIONS = {
 // El orden importa para migrar los datos de la v1 (guardaban el índice del alimento).
 // Valores por 100 g (unidad "g") o por unidad (unidad "unidad").
 // Estado solo cuando el nombre lo indica; fibra/azúcares/fuente solo si están verificados.
-/** @type {[string, string, Unit, number, number, number, number, FoodState?, number?, number?, string?][]} */
-export const DEFAULT_FOOD_ROWS = [
+export const DEFAULT_FOOD_ROWS: [string, string, Unit, number, number, number, number, FoodState?, number?, number?, string?][] = [
   ['pollo-crudo', 'Pechuga de pollo cruda', 'g', 120, 23, 0, 2.6, 'crudo'],
   ['arroz-cocido', 'Arroz blanco cocido', 'g', 130, 2.7, 28.2, 0.3, 'cocido'],
   ['lentejas-cocidas', 'Lentejas sancochadas', 'g', 116, 9, 20.1, 0.4, 'cocido', 7.9, 1.8, Nutrition.SOURCE_NOTES['lentejas-cocidas'].source],
@@ -55,13 +49,11 @@ export const DEFAULT_FOOD_ROWS = [
   ['aceite-oliva', 'Aceite de oliva', 'g', 884, 0, 0, 100],
   ['verduras', 'Verduras variadas', 'g', 30, 2, 5, 0.3]
 ];
-/** @type {Food[]} */
-export const DEFAULT_FOODS = DEFAULT_FOOD_ROWS.map(([id, name, unit, k, p, c, f, state = '', fiber = null, sugar = null, source = '']) =>
+export const DEFAULT_FOODS: Food[] = DEFAULT_FOOD_ROWS.map(([id, name, unit, k, p, c, f, state = '', fiber = null, sugar = null, source = '']) =>
   ({ id, name, unit, k, p, c, f, fiber, sugar, state, source, active: true }));
 
 // Rutina inicial: se copia a la hoja Rutina al crearla y luego se edita allí.
-/** @type {[string, string, string, number, string, string, number, number, number, string, string, string][]} */
-export const DEFAULT_ROUTINE_ROWS = [
+export const DEFAULT_ROUTINE_ROWS: [string, string, string, number, string, string, number, number, number, string, string, string][] = [
   ['push-press-plano', 'Push', 'Lunes', 1, 'Press de pecho plano (Máquina o Banca)', 'Pecho', 3, 6, 8, '1–2', '50%×8 · 80%×3-4', '2–3 min | Pesado y controlado (2 seg al bajar).'],
   ['push-press-inclinado', 'Push', 'Lunes', 2, 'Press inclinado en máquina', 'Pecho', 3, 6, 8, '1–2', '75%×4', '2–3 min | Enfoque en pecho superior.'],
   ['push-peck-deck', 'Push', 'Lunes', 3, 'Peck deck (Aperturas en máquina)', 'Pecho', 2, 8, 10, '0–1', '', '90 seg | Pausa de 1 segundo atrás donde el pecho se estira al máximo.'],
@@ -92,6 +84,5 @@ export const DEFAULT_ROUTINE_ROWS = [
   ['piernab-pantorrilla', 'Pierna B', 'Viernes', 5, 'Pantorrillas (Rango sin bloqueo)', 'Pantorrillas', 3, 10, 12, '1', '', '90 seg | 2 seg de pausa abajo sin trabar rodilla.'],
   ['piernab-crunch', 'Pierna B', 'Viernes', 6, 'Crunch abdominal en polea + Plancha', 'Core / Abdomen', 2, 8, 12, '1', '', '60 seg | Core con carga progresiva.']
 ];
-/** @type {RoutineItem[]} */
-export const DEFAULT_ROUTINE = DEFAULT_ROUTINE_ROWS.map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
+export const DEFAULT_ROUTINE: RoutineItem[] = DEFAULT_ROUTINE_ROWS.map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
   ({ id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes, active: true }));

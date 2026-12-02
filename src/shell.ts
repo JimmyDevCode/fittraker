@@ -1,7 +1,7 @@
-import { LOCAL_MODE_KEY, TIPS_KEY } from './data.js';
-import { $, scrollBehavior } from './utils.js';
-import { account, hasUserData, idleStatus, readJson, setStatus } from './store.js';
-import { GSheets } from './sheets.js';
+import { LOCAL_MODE_KEY, TIPS_KEY } from './data.ts';
+import { $, scrollBehavior } from './utils.ts';
+import { account, hasUserData, idleStatus, readJson, setStatus } from './store.ts';
+import { GSheets } from './sheets.ts';
 
 // Sin cuenta y sin haber elegido el modo local, se muestra la pantalla de inicio.
 // Quien ya tiene datos locales entra directo a la app.
@@ -15,7 +15,7 @@ export function showView() {
 
 export function bindOnboarding() {
   const slides = $('slides');
-  const dots = /** @type {AppElement[]} */ ([...$('dots').children]);
+  const dots = [...$('dots').children] as AppElement[];
   const update = () => {
     const i = slides.clientWidth ? Math.round(slides.scrollLeft / slides.clientWidth) : 0;
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
@@ -30,7 +30,7 @@ export function bindTips() {
   const seen = new Set(readJson(TIPS_KEY) || []);
   document.querySelectorAll('[data-tip]').forEach(tip => {
     tip.hidden = seen.has(tip.dataset.tip);
-    /** @type {AppElement} */ (tip.querySelector('[data-tip-close]')).onclick = () => {
+    (tip.querySelector('[data-tip-close]') as AppElement).onclick = () => {
       tip.hidden = true;
       seen.add(tip.dataset.tip);
       localStorage.setItem(TIPS_KEY, JSON.stringify([...seen]));
@@ -44,15 +44,13 @@ export function bindInstall() {
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const buttons = document.querySelectorAll('[data-install]');
-  /** @type {BeforeInstallPromptEvent | null} */
-  let deferred = null;
-  /** @param {boolean} visible */
-  const show = visible => buttons.forEach(b => { b.hidden = !visible; });
+  let deferred: BeforeInstallPromptEvent | null = null;
+  const show = (visible: boolean) => buttons.forEach(b => { b.hidden = !visible; });
 
   show(!installed && ios);
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
-    deferred = /** @type {BeforeInstallPromptEvent} */ (e);
+    deferred = e as BeforeInstallPromptEvent;
     show(true);
   });
   window.addEventListener('appinstalled', () => { deferred = null; show(false); });

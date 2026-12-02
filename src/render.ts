@@ -1,10 +1,10 @@
-import * as Nutrition from './nutrition.js';
-import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS } from './data.js';
-import { $, addDays, dateKey, esc, labelCells, parseKey } from './utils.js';
-import { db } from './store.js';
-import { renderAccount } from './shell.js';
-import { activeFoods, activeTab, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.js';
-import { fmt1, fmtInt, round1, totals } from './nutrition.js';
+import * as Nutrition from './nutrition.ts';
+import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS } from './data.ts';
+import { $, addDays, dateKey, esc, labelCells, parseKey } from './utils.ts';
+import { db } from './store.ts';
+import { renderAccount } from './shell.ts';
+import { activeFoods, activeTab, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.ts';
+import { fmt1, fmtInt, round1, totals } from './nutrition.ts';
 
 // ---------- Render ----------
 
@@ -34,10 +34,8 @@ export function render() {
 export function trainingStreak() {
   const min = Number(db.config.meta_sesiones_semana) || DEFAULT_CONFIG.meta_sesiones_semana;
   const days = new Set(db.sets.map(x => x.date));
-  /** @param {Date} d */
-  const monday = d => addDays(d, -((d.getDay() + 6) % 7));
-  /** @param {Date} start */
-  const countWeek = start => Array.from({ length: 7 }, (_, i) => dateKey(addDays(start, i))).filter(k => days.has(k)).length;
+  const monday = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
+  const countWeek = (start: Date) => Array.from({ length: 7 }, (_, i) => dateKey(addDays(start, i))).filter(k => days.has(k)).length;
   let week = monday(parseKey(dateKey(new Date())));
   const thisWeek = countWeek(week);
   let streak = thisWeek >= min ? 1 : 0;
@@ -51,11 +49,9 @@ export function trainingStreak() {
 
 export function proteinStreak() {
   const target = goal(MACROS[1]);
-  /** @type {Record<string, number>} */
-  const byDate = {};
+  const byDate: Record<string, number> = {};
   db.entries.forEach(e => { byDate[e.date] = (byDate[e.date] || 0) + (Number(e.p) || 0); });
-  /** @param {string} k */
-  const met = k => (byDate[k] || 0) >= target;
+  const met = (k: string) => (byDate[k] || 0) >= target;
   let d = parseKey(dateKey(new Date()));
   const today = met(dateKey(d));
   let streak = today ? 1 : 0;
@@ -66,8 +62,7 @@ export function proteinStreak() {
 export function renderStreaks() {
   const t = trainingStreak();
   const p = proteinStreak();
-  /** @param {number} n @param {string} one @param {string} many */
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   $('streaks').innerHTML =
     `<div class="streak${t.streak ? ' on' : ''}"><b>🏋️ ${plural(t.streak, 'semana', 'semanas')}</b>` +
     `<small>Esta semana: ${t.thisWeek}/${t.min} entrenos${t.thisWeek >= t.min ? ' ✓' : ''}</small></div>` +
@@ -103,13 +98,11 @@ export function renderHeader() {
 export function renderCalendar() {
   const today = dateKey(new Date());
   const selected = dateKey(selectedDate);
-  /** @type {Record<string, number>} */
-  const kcalByDate = {};
+  const kcalByDate: Record<string, number> = {};
   db.entries.forEach(e => { kcalByDate[e.date] = (kcalByDate[e.date] || 0) + (Number(e.k) || 0); });
   const training = activeTab === 'entreno';
   const weightByDate = activeTab === 'progreso' ? Object.fromEntries(db.weights.map(w => [w.date, w.weight])) : null;
-  /** @param {Date} d */
-  const dayButton = d => {
+  const dayButton = (d: Date) => {
     const k = dateKey(d);
     if (weightByDate) {
       const w = weightByDate[k];
@@ -144,16 +137,14 @@ export function renderCalendar() {
   } else {
     const days = weekKeys().map(parseKey);
     days.forEach(d => cells.push(dayButton(d)));
-    /** @param {Date} d */
-    const fmt = d => d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+    const fmt = (d: Date) => d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
     title = `${fmt(days[0])} – ${fmt(days[6])} ${days[6].getFullYear()}`;
   }
   $('monthTitle').textContent = title.charAt(0).toUpperCase() + title.slice(1);
   $('days').innerHTML = cells.join('');
 }
 
-/** @param {number} step */
-export function moveCalendar(step) {
+export function moveCalendar(step: number) {
   if (calendarExpanded) {
     viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + step, 1, 12);
     renderCalendar();
@@ -178,8 +169,7 @@ export function renderMetrics() {
   renderMiniStatus(t);
 }
 
-/** @param {Totals} t */
-export function renderMiniStatus(t) {
+export function renderMiniStatus(t: Totals) {
   const [k, p] = [MACROS[0], MACROS[1]];
   const gk = goal(k), gp = goal(p);
   const pct = gk ? (t.k / gk) * 100 : 0;
@@ -199,8 +189,7 @@ export const metricsObserver = new IntersectionObserver(([e]) => {
 });
 metricsObserver.observe($('metrics'));
 
-/** @param {Totals} t */
-export function extrasLine(t) {
+export function extrasLine(t: Totals) {
   const parts = EXTRAS.map(x => {
     const missing = t.missing[x.id];
     const value = t[x.id] > 0 || !missing ? `${round1(t[x.id])} g` : '—';
@@ -216,8 +205,7 @@ export function renderMeals() {
   const day = Nutrition.dayBreakdown(entriesOn(dateKey(selectedDate)), MEALS);
   if (!day.consistent) console.error('FitTracker: los totales por comida no suman el total del día', day);
   $('dayLabel').textContent = selectedDate.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  /** @param {string} meal @param {number} i @param {Entry[]} list @param {Totals} t */
-  const card = (meal, i, list, t) => {
+  const card = (meal: string, i: number, list: Entry[], t: Totals) => {
     const items = list.length
       ? list.map(e => `<div class="entry"><div>${esc(e.food)}${e.meal !== meal ? ` <small class="muted">(${esc(e.meal) || 'sin comida'})</small>` : ''}<br><small>${esc(e.amount)} ${esc(e.unit)} · ${fmtInt(e.k, ' kcal')} · ${fmt1(e.p, ' g')} proteína</small></div>` +
           `<div class="actions"><button class="secondary" data-edit="${esc(e.id)}" aria-label="Editar cantidad de ${esc(e.food)}">✎</button>` +
@@ -236,7 +224,7 @@ export function renderMeals() {
 
 // Recuerda qué comidas están plegadas para que no se reabran al re-renderizar.
 export const closedMeals = new Set();
-$('meals').addEventListener('toggle', /** @param {DomEvent} e */ e => {
+$('meals').addEventListener('toggle', (e: DomEvent) => {
   const meal = e.target.dataset.meal;
   if (meal) e.target.open ? closedMeals.delete(meal) : closedMeals.add(meal);
 }, true);
@@ -246,10 +234,9 @@ export function renderWeek() {
   const dayTotals = keys.map(k => totals(entriesOn(k)));
   const sum = totals(dayTotals);
   const logged = keys.filter(k => entriesOn(k).length).length;
-  /** @param {Record<MacroId, number>} t @param {{ id: MacroId }} m */
-  const cell = (t, m) => (m.id === 'k' ? Math.round(t[m.id]) : round1(t[m.id]) + ' g');
+  const cell = (t: Record<MacroId, number>, m: { id: MacroId }) => (m.id === 'k' ? Math.round(t[m.id]) : round1(t[m.id]) + ' g');
   const rows = keys.map((k, i) => `<tr><td>${DAY_NAMES[i]} <small class="muted">${k}</small></td>${MACROS.map(m => `<td>${cell(dayTotals[i], m)}</td>`).join('')}</tr>`);
-  const avg = /** @type {Record<MacroId, number>} */ (Object.fromEntries(MACROS.map(m => [m.id, logged ? sum[m.id] / logged : 0])));
+  const avg = Object.fromEntries(MACROS.map(m => [m.id, logged ? sum[m.id] / logged : 0])) as Record<MacroId, number>;
   rows.push(`<tr class="foot"><td><b>Total</b></td>${MACROS.map(m => `<td><b>${cell(sum, m)}</b></td>`).join('')}</tr>`);
   rows.push(`<tr class="foot"><td><b>Promedio</b> <small class="muted">${logged} días con registros</small></td>${MACROS.map(m => `<td><b>${cell(avg, m)}</b></td>`).join('')}</tr>`);
   $('weekly').innerHTML = rows.join('');
@@ -271,18 +258,13 @@ export function renderWeights() {
   labelCells($('weights'));
 }
 
-/** @param {unknown} s */
-export const normalizeText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const normalizeText = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** @param {Partial<Food>} f */
-export const stateTag = f => { const s = Nutrition.normalizeState(f.state); return s ? ` <small class="muted">· ${Nutrition.STATES[s]}</small>` : ''; };
+export const stateTag = (f: Partial<Food>) => { const s = Nutrition.normalizeState(f.state); return s ? ` <small class="muted">· ${Nutrition.STATES[s]}</small>` : ''; };
 // Solo informa: nunca cambia las kcal declaradas por la fuente.
-/** @param {Partial<Food>} f */
-export const importedTag = f => (Nutrition.isImported(f) ? ' <small class="muted">· No medido en Perú</small>' : '');
-/** @param {ReturnType<typeof Nutrition.foodAlerts>} a */
-export const alertTag = a => (a.level === 'warn' ? ` <span title="${esc(a.messages.join('\n'))}" aria-label="Revisar: ${esc(a.messages.join('. '))}">⚠️</span>` : '');
-/** @param {ReturnType<typeof Nutrition.foodAlerts>} a */
-export const alertText = a => (a.level ? `${a.level === 'warn' ? '⚠️ Revisar' : 'ℹ️'}: ${a.messages.join(' ')}` : '');
+export const importedTag = (f: Partial<Food>) => (Nutrition.isImported(f) ? ' <small class="muted">· No medido en Perú</small>' : '');
+export const alertTag = (a: ReturnType<typeof Nutrition.foodAlerts>) => (a.level === 'warn' ? ` <span title="${esc(a.messages.join('\n'))}" aria-label="Revisar: ${esc(a.messages.join('. '))}">⚠️</span>` : '');
+export const alertText = (a: ReturnType<typeof Nutrition.foodAlerts>) => (a.level ? `${a.level === 'warn' ? '⚠️ Revisar' : 'ℹ️'}: ${a.messages.join(' ')}` : '');
 
 export function renderFoodTable() {
   const foods = activeFoods();
@@ -315,8 +297,7 @@ export function renderFoods() {
   updateUnit(false);
 }
 
-/** @param {boolean} resetAmount */
-export function updateUnit(resetAmount) {
+export function updateUnit(resetAmount: boolean) {
   const food = db.foods.find(f => f.id === $('food').value);
   if (!food) return;
   const changed = $('unit').value !== food.unit;
@@ -328,7 +309,7 @@ export function updateUnit(resetAmount) {
 }
 
 export function fillForms() {
-  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = /** @type {any} */ (db.config[k] ?? DEFAULT_CONFIG[k]); });
+  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = (db.config[k] ?? DEFAULT_CONFIG[k]) as any; });
   fillWeightForm();
 }
 
@@ -338,11 +319,10 @@ export function fillWeightForm() {
   $('waist').value = String(w?.waist ?? '');
   $('bodyFat').value = String(w?.bodyFat ?? '');
   $('weightNote').value = w?.note ?? '';
-  /** @type {AppElement} */ ($('weightForm').querySelector('button')).textContent = w ? 'Actualizar' : 'Guardar';
+  ($('weightForm').querySelector('button') as AppElement).textContent = w ? 'Actualizar' : 'Guardar';
 }
 
-/** @param {Date} d */
-export function selectDate(d) {
+export function selectDate(d: Date) {
   selectedDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
   viewMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12);
   fillWeightForm();

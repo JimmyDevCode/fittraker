@@ -1,16 +1,17 @@
 {
-  // Solo verificación de tipos sobre el JS existente: no compila ni genera archivos.
+  // App del navegador (src/). Vite compila; tsc solo verifica tipos.
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
-    "strict": true,
-    "noEmit": true,
     "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": [],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noEmit": true,
+    "types": ["vite/client"],
     "skipLibCheck": true
   },
-  "include": ["types.d.ts", "config.js", "js/**/*.js"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/sw.ts"]
 }

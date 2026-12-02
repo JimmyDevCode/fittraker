@@ -1,31 +1,26 @@
-import { $, scrollBehavior } from './utils.js';
-import { db } from './store.js';
-import { goTab, hasValue } from './training.js';
-import { updateUnit } from './render.js';
-import { FOOD_INPUTS, resetFoodForm } from './actions.js';
-import { round1 } from './nutrition.js';
+import { $, scrollBehavior } from './utils.ts';
+import { db } from './store.ts';
+import { goTab, hasValue } from './training.ts';
+import { updateUnit } from './render.ts';
+import { FOOD_INPUTS, resetFoodForm } from './actions.ts';
+import { round1 } from './nutrition.ts';
 
 // ---------- Código de barras ----------
 
 export const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
-/** @type {MediaStream | null} */
-export let scanStream = null;
+export let scanStream: MediaStream | null = null;
 export let scanRunning = false;
-/** @type {string | null} */
-export let pendingFoodSource = null;
+export let pendingFoodSource: string | null = null;
 
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-export let toastTimer;
+export let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** @param {string | null} source */
-export function setPendingFoodSource(source) { pendingFoodSource = source; }
-/** @param {string} text */
-export function toast(text, ms = 5000) {
+export function setPendingFoodSource(source: string | null) { pendingFoodSource = source; }
+export function toast(text: string, ms = 5000) {
   // Con el escáner (modal) abierto el aviso quedaría detrás e inerte: se muestra dentro del diálogo.
   if ($('scanDialog').open) { setScanStatus(text); return; }
   let el = $('toast');
   if (!el) {
-    el = /** @type {AppElement} */ (document.createElement('div'));
+    el = document.createElement('div') as AppElement;
     el.id = 'toast';
     el.className = 'toast';
     el.setAttribute('role', 'status');
@@ -37,11 +32,9 @@ export function toast(text, ms = 5000) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-/** @param {string} text */
-export const setScanStatus = text => { $('scanStatus').textContent = text; };
+export const setScanStatus = (text: string) => { $('scanStatus').textContent = text; };
 
-/** @param {string} src */
-export function loadScript(src) {
+export function loadScript(src: string) {
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
@@ -55,17 +48,17 @@ export function loadScript(src) {
 export async function makeDetector() {
   if ('BarcodeDetector' in window) {
     const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-    return /** @param {AppElement} video */ async video => (await detector.detect(video))[0]?.rawValue;
+    return async (video: AppElement) => (await detector.detect(video))[0]?.rawValue;
   }
   if (!window.ZXing) await loadScript(ZXING_URL);
   const hints = new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E]]]);
   const reader = new ZXing.MultiFormatReader();
   reader.setHints(hints);
   const canvas = document.createElement('canvas');
-  return /** @param {AppElement} video */ async video => {
+  return async (video: AppElement) => {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).drawImage(video, 0, 0);
+    (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(video, 0, 0);
     try {
       const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvas)));
       return reader.decode(bitmap).getText();
@@ -116,15 +109,13 @@ export async function startScan() {
   }
 }
 
-/** @param {string} msg */
-export function noCamera(msg) {
+export function noCamera(msg: string) {
   $('scanCam').hidden = true;
   setScanStatus(msg);
   $('scanName').focus();
 }
 
-/** @param {string} message */
-export function showFoodForm(message) {
+export function showFoodForm(message: string) {
   goTab('ajustes');
   $('foodsPanel').open = true;
   $('foodForm').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
@@ -132,8 +123,7 @@ export function showFoodForm(message) {
   toast(message);
 }
 
-/** @param {string} code */
-export async function lookupBarcode(code) {
+export async function lookupBarcode(code: string) {
   const mine = db.foods.find(f => f.active !== false && f.source?.includes(`EAN ${code}`));
   if (mine) {
     $('food').value = mine.id;
@@ -146,8 +136,7 @@ export async function lookupBarcode(code) {
   resetFoodForm();
   const sources = [];
   let name = '';
-  /** @type {Record<string, any>} */
-  let values = {};
+  let values: Record<string, any> = {};
   let networkError = false;
 
   try {
@@ -188,8 +177,7 @@ export async function lookupBarcode(code) {
   presentFood(name, values, sources, code);
 }
 
-/** @param {string} name @param {Record<string, any>} values @param {string[]} sources @param {string} [code] */
-export function presentFood(name, values, sources, code) {
+export function presentFood(name: string, values: Record<string, any>, sources: string[], code?: string) {
   resetFoodForm();
   pendingFoodSource = `${sources.join(' + ')}${code ? ` · EAN ${code}` : ''}`;
   $('foodName').value = name;

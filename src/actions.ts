@@ -1,36 +1,32 @@
-import * as Nutrition from './nutrition.js';
-import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS } from './data.js';
-import { $, addDays, dateKey, newId, numOrNull, parseKey, scrollBehavior, slug } from './utils.js';
-import { account, change, connectGoogle, db, signOut, sync } from './store.js';
-import { startLocal } from './shell.js';
-import { bindWorkoutEvents, entriesOn, goTab, hasValue } from './training.js';
-import { alertText, fillWeightForm, moveCalendar, renderFoodTable, selectDate, selectedDate, toggleCalendar, updateUnit } from './render.js';
-import { addFromCatalog, loadCatalog, renderCatalog } from './catalog.js';
-import { closeScan, lookupBarcode, pendingFoodSource, presentFood, setPendingFoodSource, setScanStatus, startScan, stopScan, toast } from './scanner.js';
-import { addToShopping, clearDoneShopping, nameResults, removeShopItem, renderShopping, saveShopping, searchByName, shopping } from './shopping.js';
-import { macrosFor } from './nutrition.js';
-import { GSheets } from './sheets.js';
+import * as Nutrition from './nutrition.ts';
+import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS } from './data.ts';
+import { $, addDays, dateKey, newId, numOrNull, parseKey, scrollBehavior, slug } from './utils.ts';
+import { account, change, connectGoogle, db, signOut, sync } from './store.ts';
+import { startLocal } from './shell.ts';
+import { bindWorkoutEvents, entriesOn, goTab, hasValue } from './training.ts';
+import { alertText, fillWeightForm, moveCalendar, renderFoodTable, selectDate, selectedDate, toggleCalendar, updateUnit } from './render.ts';
+import { addFromCatalog, loadCatalog, renderCatalog } from './catalog.ts';
+import { closeScan, lookupBarcode, pendingFoodSource, presentFood, setPendingFoodSource, setScanStatus, startScan, stopScan, toast } from './scanner.ts';
+import { addToShopping, clearDoneShopping, nameResults, removeShopItem, renderShopping, saveShopping, searchByName, shopping } from './shopping.ts';
+import { macrosFor } from './nutrition.ts';
+import { GSheets } from './sheets.ts';
 
 // ---------- Acciones ----------
 
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-export let nameTimer;
+export let nameTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** @type {string | null} */
-export let editingFoodId = null;
-/** @type {Record<NutrientId, string>} */
-export const FOOD_INPUTS = { k: 'foodK', p: 'foodP', c: 'foodC', f: 'foodF', fiber: 'foodFiber', sugar: 'foodSugar' };
+export let editingFoodId: string | null = null;
+export const FOOD_INPUTS: Record<NutrientId, string> = { k: 'foodK', p: 'foodP', c: 'foodC', f: 'foodF', fiber: 'foodFiber', sugar: 'foodSugar' };
 
-/** @param {string | undefined} id */
-export function startFoodEdit(id) {
+export function startFoodEdit(id: string | undefined) {
   const food = db.foods.find(f => f.id === id);
   if (!food) return;
   goTab('ajustes');
-  editingFoodId = /** @type {string} */ (id);
+  editingFoodId = id as string;
   setPendingFoodSource(null);
   $('foodName').value = food.name;
   $('foodUnit').value = food.unit;
-  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(food[/** @type {NutrientId} */ (k)]) ? /** @type {any} */ (food[/** @type {NutrientId} */ (k)]) : ''; });
+  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(food[(k as NutrientId)]) ? (food[(k as NutrientId)] as any) : ''; });
   $('foodState').value = Nutrition.normalizeState(food.state);
   $('foodFormTitle').textContent = `Editar: ${food.name}`;
   $('foodSubmit').textContent = 'Guardar cambios';
@@ -58,7 +54,7 @@ export function saveFood() {
     fiber: numOrNull($('foodFiber').value), sugar: numOrNull($('foodSugar').value),
     state: Nutrition.normalizeState($('foodState').value)
   };
-  const warning = alertText(Nutrition.foodAlerts({ id: /** @type {string} */ (editingFoodId), ...values }));
+  const warning = alertText(Nutrition.foodAlerts({ id: editingFoodId as string, ...values }));
   if (warning) toast(warning, 9000);
   const old = editingFoodId && db.foods.find(f => f.id === editingFoodId);
   if (!old) {
@@ -66,8 +62,7 @@ export function saveFood() {
     resetFoodForm();
     return;
   }
-  /** @param {unknown} a @param {unknown} b */
-  const same = (a, b) => (hasValue(a) ? Number(a) : null) === (hasValue(b) ? Number(b) : null);
+  const same = (a: unknown, b: unknown) => (hasValue(a) ? Number(a) : null) === (hasValue(b) ? Number(b) : null);
   const valuesChanged = [...MACROS, ...EXTRAS].some(m => !same(old[m.id], values[m.id]));
   const source = valuesChanged && old.source && !/editado/.test(old.source) ? `${old.source} (editado)` : old.source;
   const food = { ...old, ...values, source };
@@ -82,21 +77,19 @@ export function saveFood() {
   resetFoodForm();
 }
 
-/** @param {string | undefined} id */
-export function editEntry(id) {
+export function editEntry(id: string | undefined) {
   const e = db.entries.find(x => x.id === id);
   if (!e) return;
   const input = prompt(`Nueva cantidad (${e.unit}) para ${e.food}`, String(e.amount));
   if (input === null) return;
   const amount = numOrNull(input);
-  if (!(/** @type {number} */ (amount) > 0)) { alert('Cantidad inválida'); return; }
+  if (!((amount as number) > 0)) { alert('Cantidad inválida'); return; }
   // Si el alimento cambió de base (g ↔ unidad) o ya no existe, se escala desde el propio registro.
   const food = db.foods.find(f => f.id === e.foodId);
   change('Registros', { ...e, amount, ...Nutrition.rescaleEntry(e, food, amount) });
 }
 
-/** @param {string | undefined} id */
-export function deleteEntry(id) {
+export function deleteEntry(id: string | undefined) {
   const e = db.entries.find(x => x.id === id);
   if (e && confirm(`¿Eliminar ${e.food} (${e.amount} ${e.unit})?`)) change('Registros', { ...e, deleted: true });
 }
@@ -135,7 +128,7 @@ export function bindEvents() {
   $('nextMonth').onclick = () => moveCalendar(1);
   $('toggleCalendar').onclick = toggleCalendar;
   $('today').onclick = () => selectDate(new Date());
-  $('days').onclick = /** @param {DomEvent<PointerEvent>} e */ e => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(/** @type {string} */ (b.dataset.date))); };
+  $('days').onclick = (e: DomEvent<PointerEvent>) => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(b.dataset.date as string)); };
   $('food').onchange = () => updateUnit(true);
   $('foodSearch').oninput = renderFoodTable;
   $('tpcaSearch').oninput = renderCatalog;
@@ -153,25 +146,25 @@ export function bindEvents() {
   $('scanNameForm').onsubmit = e => { e.preventDefault(); clearTimeout(nameTimer); searchByName(); $('scanName').blur(); };
   $('scanX').onclick = closeScan;
   renderShopping();
-  $('shopList').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('shopList').onclick = (e: DomEvent<PointerEvent>) => {
     const del = e.target.closest('[data-shop-del]');
     if (del) removeShopItem(del.dataset.shopDel);
   };
-  $('shopList').onchange = /** @param {DomEvent} e */ e => {
+  $('shopList').onchange = (e: DomEvent) => {
     const t = e.target.closest('[data-shop-toggle]');
     const item = t && shopping.find(i => i.id === t.dataset.shopToggle);
     if (item) { item.done = t.checked; saveShopping(); }
   };
   $('shopClear').onclick = clearDoneShopping;
-  $('scanResults').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('scanResults').onclick = (e: DomEvent<PointerEvent>) => {
     const cart = e.target.closest('[data-cart]');
     if (cart) {
-      const item = nameResults[/** @type {any} */ (cart.dataset.cart)];
+      const item = nameResults[(cart.dataset.cart as any)];
       if (item) { addToShopping(item); cart.textContent = '✓'; }
       return;
     }
     const b = e.target.closest('[data-result]');
-    const r = b && nameResults[/** @type {any} */ (b.dataset.result)];
+    const r = b && nameResults[(b.dataset.result as any)];
     if (!r) return;
     closeScan();
     presentFood([r.name, r.brand].filter(Boolean).join(' · '), r.per100 || {}, [r.store], r.ean);
@@ -183,7 +176,7 @@ export function bindEvents() {
     closeScan();
     lookupBarcode(code);
   };
-  $('tpcaResults').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('tpcaResults').onclick = (e: DomEvent<PointerEvent>) => {
     const b = e.target.closest('[data-tpca]');
     if (b) addFromCatalog(b.dataset.tpca);
   };
@@ -192,12 +185,12 @@ export function bindEvents() {
   $('sync').onclick = () => (account && !GSheets.hasToken() ? connectGoogle() : sync());
   bindWorkoutEvents();
 
-  $('meals').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('meals').onclick = (e: DomEvent<PointerEvent>) => {
     const edit = e.target.closest('[data-edit]');
     const del = e.target.closest('[data-del]');
     const add = e.target.closest('[data-add-meal]');
     if (add) {
-      $('meal').value = /** @type {string} */ (add.dataset.addMeal);
+      $('meal').value = add.dataset.addMeal as string;
       $('add').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       $('food').focus({ preventScroll: true });
     }
@@ -205,7 +198,7 @@ export function bindEvents() {
     if (del) deleteEntry(del.dataset.del);
   };
 
-  $('weights').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('weights').onclick = (e: DomEvent<PointerEvent>) => {
     const b = e.target.closest('[data-del-weight]');
     const w = b && db.weights.find(x => x.date === b.dataset.delWeight);
     if (w && confirm(`¿Eliminar el registro de peso del ${w.date}?`)) {
@@ -214,7 +207,7 @@ export function bindEvents() {
     }
   };
 
-  $('foods').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('foods').onclick = (e: DomEvent<PointerEvent>) => {
     const edit = e.target.closest('[data-edit-food]');
     if (edit) { startFoodEdit(edit.dataset.editFood); return; }
     const b = e.target.closest('[data-hide-food]');
@@ -224,7 +217,7 @@ export function bindEvents() {
       change('Alimentos', { ...f, active: false });
     }
   };
-  $('deletedFoods').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('deletedFoods').onclick = (e: DomEvent<PointerEvent>) => {
     const b = e.target.closest('[data-restore-food]');
     const f = b && db.foods.find(x => x.id === b.dataset.restoreFood);
     if (f) change('Alimentos', { ...f, active: true });
@@ -234,7 +227,7 @@ export function bindEvents() {
     e.preventDefault();
     const food = db.foods.find(f => f.id === $('food').value);
     const amount = numOrNull($('amount').value);
-    if (!food || !(/** @type {number} */ (amount) > 0)) return;
+    if (!food || !((amount as number) > 0)) return;
     change('Registros', {
       id: newId(), date: dateKey(selectedDate), meal: $('meal').value, foodId: food.id, food: food.name,
       amount, unit: food.unit, state: Nutrition.normalizeState(food.state), ...macrosFor(food, amount), notes: '', deleted: false
@@ -244,7 +237,7 @@ export function bindEvents() {
   $('weightForm').onsubmit = e => {
     e.preventDefault();
     const weight = numOrNull($('weight').value);
-    if (!(/** @type {number} */ (weight) > 0)) return;
+    if (!((weight as number) > 0)) return;
     change('Peso', {
       date: dateKey(selectedDate), weight, waist: numOrNull($('waist').value), bodyFat: numOrNull($('bodyFat').value),
       note: $('weightNote').value.trim(), deleted: false

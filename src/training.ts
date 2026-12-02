@@ -1,17 +1,15 @@
-import * as Nutrition from './nutrition.js';
-import { DAY_NAMES, DEFAULT_CONFIG } from './data.js';
-import { $, addDays, dateKey, esc, labelCells, numOrNull, parseKey } from './utils.js';
-import { change, db } from './store.js';
-import { render, selectedDate } from './render.js';
-import { round1 } from './nutrition.js';
+import * as Nutrition from './nutrition.ts';
+import { DAY_NAMES, DEFAULT_CONFIG } from './data.ts';
+import { $, addDays, dateKey, esc, labelCells, numOrNull, parseKey } from './utils.ts';
+import { change, db } from './store.ts';
+import { render, selectedDate } from './render.ts';
+import { round1 } from './nutrition.ts';
 
 // ---------- Dominio ----------
 
-/** @param {{ goal: string }} m */
-export const goal = m => Number(db.config[m.goal]) || DEFAULT_CONFIG[m.goal];
+export const goal = (m: { goal: string }) => Number(db.config[m.goal]) || DEFAULT_CONFIG[m.goal];
 export const activeFoods = () => db.foods.filter(f => f.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-/** @param {string} key */
-export const entriesOn = key => db.entries.filter(e => e.date === key);
+export const entriesOn = (key: string) => db.entries.filter(e => e.date === key);
 
 // Cálculos en nutrition.js: sin redondeo interno y sin convertir datos faltantes en 0.
 export const hasValue = Nutrition.isKnown;
@@ -28,31 +26,21 @@ export const sortedWeights = () => db.weights.toSorted((a, b) => a.date.localeCo
 export const TAB_KEY = 'fittracker-tab';
 export const TABS = ['hoy', 'entreno', 'progreso', 'ajustes'];
 export const WEIGHT_STEP = 2.5;
-export let activeTab = TABS.includes(/** @type {string} */ (localStorage.getItem(TAB_KEY))) ? /** @type {string} */ (localStorage.getItem(TAB_KEY)) : 'hoy';
-/** @type {Record<string, string | undefined>} */
-export const sessionPick = {}; // sesión elegida a mano por fecha (si aún no hay series)
-/** @type {Record<string, Record<string, string>>} */
-export const drafts = {};      // valores escritos y aún no guardados, para no perderlos al re-renderizar
-/** @type {Record<string, number>} */
-export const extraSets = {};   // filas extra añadidas con "+ Serie"
+export let activeTab = TABS.includes(localStorage.getItem(TAB_KEY) as string) ? (localStorage.getItem(TAB_KEY) as string) : 'hoy';
+export const sessionPick: Record<string, string | undefined> = {}; // sesión elegida a mano por fecha (si aún no hay series)
+export const drafts: Record<string, Record<string, string>> = {};      // valores escritos y aún no guardados, para no perderlos al re-renderizar
+export const extraSets: Record<string, number> = {};   // filas extra añadidas con "+ Serie"
 
-/** @param {number} w */
-export const roundStep = w => Math.round(w / WEIGHT_STEP) * WEIGHT_STEP;
-/** @param {unknown} w */
-export const fmtKg = w => `${round1(w)} kg`;
-/** @param {string} k */
-export const shortDate = k => parseKey(k).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+export const roundStep = (w: number) => Math.round(w / WEIGHT_STEP) * WEIGHT_STEP;
+export const fmtKg = (w: unknown) => `${round1(w)} kg`;
+export const shortDate = (k: string) => parseKey(k).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
 export const activeRoutine = () => db.routine.filter(x => x.active !== false);
-/** @param {string} session */
-export const exercisesOf = session => activeRoutine().filter(x => x.session === session).sort((a, b) => (a.order || 0) - (b.order || 0));
-/** @param {string} key */
-export const setsOn = key => db.sets.filter(x => x.date === key);
-/** @param {string} date @param {string | undefined} exId @param {number | string | undefined} n */
-export const setKey = (date, exId, n) => `${date}|${exId}|${n}`;
+export const exercisesOf = (session: string) => activeRoutine().filter(x => x.session === session).sort((a, b) => (a.order || 0) - (b.order || 0));
+export const setsOn = (key: string) => db.sets.filter(x => x.date === key);
+export const setKey = (date: string, exId: string | undefined, n: number | string | undefined) => `${date}|${exId}|${n}`;
 
 export function sessions() {
-  /** @type {Record<string, number>} */
-  const byName = {};
+  const byName: Record<string, number> = {};
   activeRoutine().forEach(x => {
     const day = DAY_NAMES.indexOf(x.day);
     if (!(x.session in byName) || (day >= 0 && day < byName[x.session])) byName[x.session] = day >= 0 ? day : 99;
@@ -61,17 +49,14 @@ export function sessions() {
 }
 
 // Sesión más frecuente entre las series del día.
-/** @param {string} key */
-export function loggedSession(key) {
-  /** @type {Record<string, number>} */
-  const count = {};
+export function loggedSession(key: string) {
+  const count: Record<string, number> = {};
   setsOn(key).forEach(x => { count[x.session] = (count[x.session] || 0) + 1; });
   return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
 }
 
 // Sugerencia: la primera sesión de la semana que aún no hiciste antes de esta fecha.
-/** @param {string} key */
-export function suggestedSession(key) {
+export function suggestedSession(key: string) {
   const list = sessions();
   if (!list.length) return null;
   const done = new Set(weekKeys().filter(k => k < key).map(loggedSession).filter(Boolean));
@@ -79,13 +64,11 @@ export function suggestedSession(key) {
   return (next || list.find(x => x.day === (parseKey(key).getDay() + 6) % 7) || list[0]).name;
 }
 
-/** @param {string} key */
-export function currentSession(key) {
+export function currentSession(key: string) {
   return sessionPick[key] || loggedSession(key) || suggestedSession(key);
 }
 
-/** @param {string} exId @param {string} beforeKey */
-export function lastPerformance(exId, beforeKey) {
+export function lastPerformance(exId: string, beforeKey: string) {
   const prev = db.sets.filter(x => x.exerciseId === exId && x.date < beforeKey);
   if (!prev.length) return null;
   const date = prev.reduce((m, x) => (x.date > m ? x.date : m), '');
@@ -93,12 +76,11 @@ export function lastPerformance(exId, beforeKey) {
 }
 
 // Doble progresión: si todas las series llegaron al tope del rango, sube peso; si no, suma reps.
-/** @param {RoutineItem} ex @param {{ date: string, sets: SetLog[] } | null} last */
-export function progression(ex, last) {
+export function progression(ex: RoutineItem, last: { date: string, sets: SetLog[] } | null) {
   if (!last) return { weight: null, reps: ex.repsMin, text: `Primera vez: elige un peso que te deje RIR ${ex.rirTarget || '1–2'} en ${ex.repsMin}–${ex.repsMax} reps.`, cls: '' };
   const top = Math.max(...last.sets.map(x => Number(x.weight) || 0));
   const work = last.sets.filter(x => Number(x.weight) === top);
-  const allTop = work.length >= ex.sets && work.every(x => /** @type {number} */ (x.reps) >= ex.repsMax);
+  const allTop = work.length >= ex.sets && work.every(x => (x.reps as number) >= ex.repsMax);
   if (allTop && top > 0) {
     return { weight: top + WEIGHT_STEP, reps: ex.repsMin, text: `⬆️ Sube a ${fmtKg(top + WEIGHT_STEP)}: llegaste a ${ex.repsMax} reps en todas las series.`, cls: 'up' };
   }
@@ -106,8 +88,7 @@ export function progression(ex, last) {
   return { weight: top, reps: null, text: `🔄 Mantén ${fmtKg(top)} y busca +1 rep por serie hasta llegar a ${ex.repsMax}.`, cls: '' };
 }
 
-/** @param {RoutineItem} ex @param {number} weight */
-export function warmupHtml(ex, weight) {
+export function warmupHtml(ex: RoutineItem, weight: number) {
   const steps = [...String(ex.warmup || '').matchAll(/(\d+(?:[.,]\d+)?)\s*%\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)/gi)];
   if (!steps.length) return '';
   const items = steps.map(([, pct, reps]) => {
@@ -120,8 +101,7 @@ export function warmupHtml(ex, weight) {
 }
 
 // Las notas tienen el formato "2–3 min | técnica"; la parte antes de "|" es el descanso.
-/** @param {unknown} notes */
-export function splitNotes(notes) {
+export function splitNotes(notes: unknown) {
   const [head, ...rest] = String(notes || '').split('|');
   return rest.length && /\d\s*(min|seg|s)\b/i.test(head) ? { rest: head.trim(), tech: rest.join('|').trim() } : { rest: '', tech: String(notes || '').trim() };
 }
@@ -137,8 +117,7 @@ export function renderTabs() {
   $('app').dataset.tab = activeTab;
 }
 
-/** @param {string} tab */
-export function goTab(tab) {
+export function goTab(tab: string) {
   if (tab === activeTab) return;
   activeTab = tab;
   localStorage.setItem(TAB_KEY, tab);
@@ -171,7 +150,7 @@ export function renderWorkout() {
     const mine = daySets.filter(x => x.exerciseId === ex.id).sort((a, b) => a.setNo - b.setNo);
     const rows = Math.max(Number(ex.sets) || 1, ...mine.map(x => x.setNo), 0) + (extraSets[key + '|' + ex.id] || 0);
     const firstWeight = Number(mine[0]?.weight) || prog.weight;
-    const warm = warmupHtml(ex, /** @type {number} */ (firstWeight));
+    const warm = warmupHtml(ex, firstWeight as number);
     const notes = splitNotes(ex.notes);
     const setRows = Array.from({ length: rows }, (_, idx) => {
       const n = idx + 1;
@@ -179,9 +158,8 @@ export function renderWorkout() {
       const draft = drafts[setKey(key, ex.id, n)] || {};
       const prevSet = last?.sets.find(x => x.setNo === n);
       const phW = prog.weight ?? '';
-      const phR = prog.reps ?? (prevSet ? Math.min(/** @type {number} */ (prevSet.reps) + 1, ex.repsMax) : ex.repsMin);
-      /** @param {'weight' | 'reps' | 'rir'} f */
-      const val = f => esc(draft[f] ?? saved?.[f] ?? '');
+      const phR = prog.reps ?? (prevSet ? Math.min((prevSet.reps as number) + 1, ex.repsMax) : ex.repsMin);
+      const val = (f: 'weight' | 'reps' | 'rir') => esc(draft[f] ?? saved?.[f] ?? '');
       return `<div class="set${saved ? ' saved' : ''}" data-ex="${esc(ex.id)}" data-n="${n}">` +
         `<span class="set-n">${n}</span>` +
         `<input data-f="weight" inputmode="decimal" aria-label="Peso serie ${n}" placeholder="${esc(phW)}" value="${val('weight')}">` +
@@ -209,17 +187,14 @@ export function renderWorkout() {
   labelCells($('routine'));
 }
 
-/** @param {AppElement} row */
-export function saveSet(row) {
+export function saveSet(row: AppElement) {
   const key = dateKey(selectedDate);
   const ex = db.routine.find(x => x.id === row.dataset.ex);
   if (!ex) return;
   const n = Number(row.dataset.n);
-  /** @param {string} f */
-  const input = f => /** @type {AppElement} */ (row.querySelector(`[data-f="${f}"]`));
+  const input = (f: string) => row.querySelector(`[data-f="${f}"]`) as AppElement;
   // Campo vacío = usar el valor sugerido (placeholder), para registrar rápido en el gimnasio.
-  /** @param {string} f */
-  const read = f => numOrNull(input(f).value.trim() || (f === 'rir' ? '' : input(f).placeholder));
+  const read = (f: string) => numOrNull(input(f).value.trim() || (f === 'rir' ? '' : input(f).placeholder));
   const weight = read('weight');
   const reps = read('reps');
   const rir = read('rir');
@@ -233,8 +208,7 @@ export function saveSet(row) {
   });
 }
 
-/** @param {AppElement} row */
-export function deleteSet(row) {
+export function deleteSet(row: AppElement) {
   const key = dateKey(selectedDate);
   const s = db.sets.find(x => x.date === key && x.exerciseId === row.dataset.ex && x.setNo === Number(row.dataset.n));
   if (s && confirm(`¿Borrar la serie ${s.setNo} de ${s.exercise}?`)) {
@@ -245,10 +219,10 @@ export function deleteSet(row) {
 
 export function bindWorkoutEvents() {
   const tabs = [...document.querySelectorAll('[data-tab]')];
-  tabs.forEach(b => { b.onclick = () => goTab(/** @type {string} */ (b.dataset.tab)); });
+  tabs.forEach(b => { b.onclick = () => goTab(b.dataset.tab as string); });
   // Patrón de pestañas: las flechas mueven el foco y Enter/Espacio (click nativo) selecciona.
-  /** @type {AppElement} */ (document.querySelector('[role="tablist"]')).onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
-    const i = tabs.indexOf(/** @type {AppElement} */ (document.activeElement));
+  (document.querySelector('[role="tablist"]') as AppElement).onkeydown = (e: DomEvent<KeyboardEvent>) => {
+    const i = tabs.indexOf(document.activeElement as AppElement);
     if (i < 0) return;
     const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
     if (next === undefined) return;
@@ -258,17 +232,17 @@ export function bindWorkoutEvents() {
     target.tabIndex = 0;
     target.focus();
   };
-  /** @type {AppElement} */ (document.querySelector('[role="tablist"]')).addEventListener('focusout', /** @param {DomEvent<FocusEvent>} e */ e => {
-    if (!e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) renderTabs();
+  (document.querySelector('[role="tablist"]') as AppElement).addEventListener('focusout', (e: DomEvent<FocusEvent>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) renderTabs();
   });
-  $('sessions').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('sessions').onclick = (e: DomEvent<PointerEvent>) => {
     const b = e.target.closest('[data-session]');
     if (!b) return;
     const key = dateKey(selectedDate);
     sessionPick[key] = b.dataset.session;
     renderWorkout();
   };
-  $('exercises').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
+  $('exercises').onclick = (e: DomEvent<PointerEvent>) => {
     const row = e.target.closest('.set[data-ex]');
     if (e.target.closest('[data-save-set]') && row) saveSet(row);
     if (e.target.closest('[data-del-set]') && row) deleteSet(row);
@@ -279,13 +253,13 @@ export function bindWorkoutEvents() {
       renderWorkout();
     }
   };
-  $('exercises').oninput = /** @param {DomEvent<InputEvent>} e */ e => {
+  $('exercises').oninput = (e: DomEvent<InputEvent>) => {
     const row = e.target.closest('.set[data-ex]');
     if (!row || !e.target.dataset.f) return;
     const k = setKey(dateKey(selectedDate), row.dataset.ex, row.dataset.n);
     drafts[k] = { ...(drafts[k] || {}), [e.target.dataset.f]: e.target.value };
   };
-  $('exercises').onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
+  $('exercises').onkeydown = (e: DomEvent<KeyboardEvent>) => {
     const row = e.target.closest('.set[data-ex]');
     if (e.key === 'Enter' && !e.isComposing && row && e.target.tagName === 'INPUT') { e.preventDefault(); saveSet(row); }
   };

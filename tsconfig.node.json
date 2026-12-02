@@ -1,0 +1,17 @@
+{
+  // Código que corre en Node: función de Vercel, pruebas y configuración de Vite.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "strict": true,
+    "noEmit": true,
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["api/**/*.ts", "test/**/*.ts", "vite.config.ts", "src/types.d.ts"]
+}

@@ -1,42 +1,38 @@
 # FitTracker
 
-Web estática para registrar comidas, entrenamientos, peso y medidas en una recomposición corporal, usando **Google Sheets como base de datos**. No requiere instalar dependencias.
+Web estática para registrar comidas, entrenamientos, peso y medidas en una recomposición corporal, usando **Google Sheets como base de datos**. Escrita en **TypeScript** y compilada con **Vite**.
 
 Cada persona inicia sesión con su cuenta de Google y sus datos se guardan en una hoja **FitTracker** de **su propio Google Drive**. No hay servidor: la web habla directamente con las APIs de Google.
 
-Archivos: `index.html` (estructura), `styles.css` (estilos), `config.js` (Client ID de Google), `manifest.webmanifest` + `sw.js` + `icons/` (PWA), `types.d.ts` (tipos del modelo de datos), `test/` (pruebas).
+Archivos: `index.html` (estructura), `styles.css` (estilos), `src/` (código TypeScript), `public/` (se copia tal cual: `config.js` con el Client ID de Google, `manifest.webmanifest`, `icons/`, `data/`), `api/` (función de Vercel), `test/` (pruebas).
 
-El JavaScript está en `js/` como módulos ES nativos (sin build; `index.html` carga `js/main.js`):
-
-| Módulo | Contenido |
+| Módulo (`src/`) | Contenido |
 | --- | --- |
-| `main.js` | Arranque de la app |
-| `data.js` | Constantes, metas y datos iniciales (alimentos, rutina) |
-| `utils.js` | Utilidades de DOM, fechas y texto |
-| `store.js` | Copia local, cola de cambios y sincronización con Google |
-| `shell.js` | Pantalla de inicio, tips, instalación y cuenta |
-| `training.js` | Dominio, pestañas y entrenamiento |
-| `render.js` | Dashboard, calendario, comidas, peso y formularios |
-| `catalog.js` | Tabla Peruana de Composición de Alimentos |
-| `scanner.js` | Código de barras y avisos (toast) |
-| `shopping.js` | Lista de compras y búsqueda por nombre |
-| `actions.js` | Eventos de la interfaz |
-| `nutrition.js` | Cálculos nutricionales puros |
-| `sheets.js` | Login y acceso a Google Sheets/Drive |
+| `main.ts` | Arranque de la app |
+| `data.ts` | Constantes, metas y datos iniciales (alimentos, rutina) |
+| `utils.ts` | Utilidades de DOM, fechas y texto |
+| `store.ts` | Copia local, cola de cambios y sincronización con Google |
+| `shell.ts` | Pantalla de inicio, tips, instalación y cuenta |
+| `training.ts` | Dominio, pestañas y entrenamiento |
+| `render.ts` | Dashboard, calendario, comidas, peso y formularios |
+| `catalog.ts` | Tabla Peruana de Composición de Alimentos |
+| `scanner.ts` | Código de barras y avisos (toast) |
+| `shopping.ts` | Lista de compras y búsqueda por nombre |
+| `actions.ts` | Eventos de la interfaz |
+| `nutrition.ts` | Cálculos nutricionales puros |
+| `sheets.ts` | Login y acceso a Google Sheets/Drive |
+| `sw.ts` | Service worker (se compila a `/sw.js`) |
+| `types.d.ts` | Tipos del modelo de datos |
 
-Si agregas un módulo, súmalo también a `SHELL` en `sw.js` para que funcione sin conexión.
-
-Pruebas unitarias (Node 18+, sin dependencias):
-
-```bash
-node --test
-```
-
-Chequeo de tipos (opcional, solo desarrollo): el código sigue siendo JS sin build; TypeScript lo verifica con `checkJs` y los tipos de `types.d.ts`.
+Desarrollo (Node 22.18+ o 23.6+, que ejecutan TypeScript directamente en las pruebas):
 
 ```bash
 npm install
-npm run typecheck
+npm run dev        # http://localhost:8080
+npm run typecheck  # app, service worker y código de Node
+npm test
+npm run build      # genera dist/
+npm run preview    # sirve dist/ en http://localhost:8080
 ```
 
 ## Configurar Google (una sola vez, gratis)
@@ -51,28 +47,22 @@ npm run typecheck
 4. En **APIs y servicios > Credenciales > Crear credenciales > ID de cliente de OAuth**:
    - Tipo: **Aplicación web**.
    - **Orígenes de JavaScript autorizados:** `https://fittraker-blush.vercel.app` y `http://localhost:8080` (sin `/` final).
-5. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`) en `config.js`. No es secreto: Google solo lo acepta desde los orígenes autorizados.
+5. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`) en `public/config.js`. No es secreto: Google solo lo acepta desde los orígenes autorizados.
 
 ## Publicar
 
-Está desplegada en Vercel: `https://fittraker-blush.vercel.app`. Al importar el repo, usa el preset **Other**, sin comando de build ni directorio de salida. Cada push a `main` se publica solo.
+Está desplegada en Vercel: `https://fittraker-blush.vercel.app`. `vercel.json` define el build (`npm run build`) y la salida (`dist/`); `api/tienda.ts` se publica como función. Cada push a `main` se publica solo.
 
 El login con Google solo funciona en la URL de producción; las URLs de preview de Vercel no están autorizadas en Google Cloud.
 
-Para probar en local (Google no acepta `file://`):
-
-```bash
-python3 -m http.server 8080
-```
-
-y abre `http://localhost:8080`.
+Para probar en local usa `npm run dev` y abre `http://localhost:8080` (el único origen local autorizado en Google). `/api/tienda` solo existe en Vercel.
 
 ## Instalar como app (PWA)
 
 - **Android (Chrome):** menú ⋮ → **Instalar app** / **Agregar a pantalla principal**.
 - **iPhone (Safari):** botón Compartir → **Agregar a pantalla de inicio**.
 
-Se abre a pantalla completa y carga sin conexión. El service worker pide siempre la última versión cuando hay internet, así que cada deploy llega solo. Si cambias la lista de archivos, sube la versión de `CACHE` en `sw.js`.
+Se abre a pantalla completa y carga sin conexión. El service worker pide siempre la última versión cuando hay internet, así que cada deploy llega solo. El build genera la lista de archivos y la versión de la caché automáticamente.
 
 ## Uso
 

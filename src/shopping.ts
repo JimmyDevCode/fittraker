@@ -1,14 +1,13 @@
-import { $, esc } from './utils.js';
-import { readJson } from './store.js';
-import { hasValue } from './training.js';
-import { toast } from './scanner.js';
-import { round1 } from './nutrition.js';
+import { $, esc } from './utils.ts';
+import { readJson } from './store.ts';
+import { hasValue } from './training.ts';
+import { toast } from './scanner.ts';
+import { round1 } from './nutrition.ts';
 
 // ---------- Lista de compras (solo local, no se sincroniza) ----------
 
 export const SHOP_KEY = 'fittracker-shopping';
-/** @type {ShopItem[]} */
-export let shopping = readJson(SHOP_KEY) || [];
+export let shopping: ShopItem[] = readJson(SHOP_KEY) || [];
 
 export function saveShopping() {
   localStorage.setItem(SHOP_KEY, JSON.stringify(shopping));
@@ -28,8 +27,7 @@ export function renderShopping() {
   $('shopTotal').textContent = `Total pendiente: S/ ${total.toFixed(2)}`;
 }
 
-/** @param {StoreResult} r */
-export function addToShopping(r) {
+export function addToShopping(r: StoreResult) {
   const id = `${r.store}|${r.ean || r.name}`;
   if (shopping.some(i => i.id === id)) { toast('Ya está en tu lista 🛒'); return; }
   shopping.push({ id, name: r.name, store: r.store, price: r.price, deal: !!r.listPrice, url: r.url, done: false });
@@ -37,13 +35,11 @@ export function addToShopping(r) {
   $('shopPanel').open = true;
 }
 
-/** @param {string | undefined} id */
-export function removeShopItem(id) { shopping = shopping.filter(i => i.id !== id); saveShopping(); }
+export function removeShopItem(id: string | undefined) { shopping = shopping.filter(i => i.id !== id); saveShopping(); }
 
 export function clearDoneShopping() { shopping = shopping.filter(i => !i.done); saveShopping(); }
 
-/** @type {StoreResult[]} */
-export let nameResults = [];
+export let nameResults: StoreResult[] = [];
 
 export async function searchByName() {
   const q = $('scanName').value.trim();
@@ -68,7 +64,7 @@ export async function searchByName() {
         const meta = [r.quantity, r.store].filter(Boolean).map(esc).join(' · ');
         const off = r.listPrice && r.price ? Math.round((1 - r.price / r.listPrice) * 100) : 0;
         const price = r.price
-          ? `<span class="scan-price"><b>S/ ${r.price.toFixed(2)}</b>${off ? `<s>S/ ${/** @type {number} */ (r.listPrice).toFixed(2)}</s>` : ''}</span>`
+          ? `<span class="scan-price"><b>S/ ${r.price.toFixed(2)}</b>${off ? `<s>S/ ${(r.listPrice as number).toFixed(2)}</s>` : ''}</span>`
           : '';
         const deal = off ? '<i class="deal">OFERTA -' + off + '%</i>' : '';
         return `<div class="scan-row"><button type="button" class="tpca-item scan-result" data-result="${i}"><span><b>${esc(r.name)}</b>${price}<span class="scan-chips">${deal}${chips}</span>${meta ? `<small>${meta}</small>` : ''}</span><span aria-hidden="true">›</span></button><button type="button" class="secondary scan-cart" data-cart="${i}" aria-label="Agregar a la lista de compras">🛒</button></div>`;

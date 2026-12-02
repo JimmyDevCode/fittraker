@@ -2,7 +2,42 @@
 // GET /api/tienda?ean=7751271033657 → { found, name, brand, store, quantity, per100 }
 // GET /api/tienda?q=leche gloria → { results: [{ name, brand, store, ean, quantity, per100 }] }
 
-const STORES = [
+interface Store { name: string; host: string }
+interface Amount { value: number; unit: string }
+type Per100 = Partial<Record<'k' | 'p' | 'c' | 'f' | 'sugar', number | null>>;
+
+// Producto del catálogo VTEX (solo los campos que se usan; las fichas traen muchos más con nombres libres).
+interface VtexProduct {
+  productName: string;
+  brand?: string;
+  link?: string;
+  categories?: string[];
+  items?: { ean?: string; sellers?: { commertialOffer?: { Price?: number; ListPrice?: number } }[] }[];
+  [field: string]: unknown;
+}
+
+interface Hit {
+  found: true;
+  store: string;
+  price: number | null;
+  listPrice: number | null;
+  url: string | null;
+  ean: string | null;
+  name: string;
+  brand: string | null;
+  quantity: unknown;
+  per100: Per100;
+}
+
+// Tipos mínimos de la función de Vercel (evita depender de @vercel/node).
+interface Request { query?: Record<string, string | string[] | undefined> }
+interface Response {
+  status(code: number): Response;
+  json(body: unknown): void;
+  setHeader(name: string, value: string): void;
+}
+
+const STORES: Store[] = [
   { name: 'Plaza Vea', host: 'www.plazavea.com.pe' },
   { name: 'Wong', host: 'www.wong.pe' },
   { name: 'Metro', host: 'www.metro.pe' }
@@ -10,28 +45,28 @@ const STORES = [
 
 // Solo secciones de comida y bebida y alcohol (excluye Packs, limpieza, etc.).
 const FOOD_SECTION = /^(abarrotes|frutas y verduras|congelados|quesos y fiambres|embutidos y fiambres|panader[ií]a y pasteler[ií]a|carnes, aves y pescados|l[aá]cteos( y huevos)?|desayunos?|mercado saludable|vive sano|aguas y bebidas|bebidas|vinos, licores y cervezas|cervezas, vinos y licores|pollo rostizado y comidas preparadas|comidas y rostizados)$/i;
-const isFood = p => (p.categories || []).some(c => FOOD_SECTION.test(c.split('/')[1] || ''));
+const isFood = (p: VtexProduct) => (p.categories || []).some(c => FOOD_SECTION.test(c.split('/')[1] || ''));
 
-const first = v => (Array.isArray(v) ? v[0] : v);
+const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
 
 // "0. 5g", "92 KCAL", "6.5 g" → { value, unit }
-function parseAmount(raw) {
+function parseAmount(raw: unknown): Amount | null {
   const m = String(first(raw) ?? '').replace(/,/g, '.').replace(/(\d)\.\s+(\d)/g, '$1.$2').match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]*)/);
   return m ? { value: Number(m[1]), unit: m[2].toLowerCase() } : null;
 }
 
-function field(product, pattern) {
+function field(product: VtexProduct, pattern: RegExp) {
   const key = Object.keys(product).find(k => pattern.test(k));
   return key ? parseAmount(product[key]) : null;
 }
 
-function normalize(product, store) {
+function normalize(product: VtexProduct, store: string): Hit {
   const serving = field(product, /^porci[oó]n sugerida$/i);
-  const per100 = {};
+  const per100: Per100 = {};
   // Los valores vienen por porción: solo se convierten a 100 g si la porción está en g o ml.
   if (serving && ['g', 'gr', 'ml'].includes(serving.unit) && serving.value > 0) {
     const factor = 100 / serving.value;
-    const scale = a => (a ? Math.round(a.value * factor * 10) / 10 : null);
+    const scale = (a: Amount | null) => (a ? Math.round(a.value * factor * 10) / 10 : null);
     per100.k = scale(field(product, /^calor[ií]as por porci[oó]n$/i));
     per100.p = scale(field(product, /^prote[ií]nas por porci[oó]n$/i));
     per100.c = scale(field(product, /^carbohidratos por porci[oó]n$/i));
@@ -39,8 +74,8 @@ function normalize(product, store) {
     per100.sugar = scale(field(product, /^az[uú]cares por porci[oó]n$/i));
   }
   const offer = product.items?.[0]?.sellers?.[0]?.commertialOffer || {};
-  const price = offer.Price > 0 ? offer.Price : null;
-  const listPrice = offer.ListPrice > price ? offer.ListPrice : null;
+  const price = offer.Price && offer.Price > 0 ? offer.Price : null;
+  const listPrice = offer.ListPrice && offer.ListPrice > (price ?? 0) ? offer.ListPrice : null;
   return {
     found: true,
     store,
@@ -55,30 +90,30 @@ function normalize(product, store) {
   };
 }
 
-async function lookup(store, ean) {
+async function lookup(store: Store, ean: string) {
   const url = `https://${store.host}/api/catalog_system/pub/products/search?fq=alternateIds_Ean:${ean}`;
   const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (FitTracker)' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) return null;
-  const list = await res.json();
-  const match = Array.isArray(list) && list.find(p => p.items?.some(i => i.ean === ean));
+  const list: unknown = await res.json();
+  const match = Array.isArray(list) && (list as VtexProduct[]).find(p => p.items?.some(i => i.ean === ean));
   return match ? normalize(match, store.name) : null;
 }
 
-async function search(store, q) {
+async function search(store: Store, q: string): Promise<Hit[]> {
   const url = `https://${store.host}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(q)}&_from=0&_to=7`;
   const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (FitTracker)' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) return [];
-  const list = await res.json();
-  return Array.isArray(list) ? list.filter(isFood).map(p => normalize(p, store.name)) : [];
+  const list: unknown = await res.json();
+  return Array.isArray(list) ? (list as VtexProduct[]).filter(isFood).map(p => normalize(p, store.name)) : [];
 }
 
-async function handleSearch(q, res) {
+async function handleSearch(q: string, res: Response) {
   if (q.length < 2) {
     res.status(400).json({ results: [], error: 'q muy corta' });
     return;
   }
   const groups = await Promise.all(STORES.slice(0, 2).map(s => search(s, q).catch(() => [])));
-  const seen = new Set();
+  const seen = new Set<string>();
   const results = groups.flat().filter(r => {
     const key = r.ean || r.name.toLowerCase();
     return seen.has(key) ? false : seen.add(key);
@@ -87,7 +122,7 @@ async function handleSearch(q, res) {
   res.status(200).json({ results });
 }
 
-module.exports = async (req, res) => {
+export default async (req: Request, res: Response) => {
   if (req.query?.q) return handleSearch(String(req.query.q).trim().slice(0, 60), res);
   const ean = String(req.query?.ean || '');
   if (!/^\d{8,14}$/.test(ean)) {
@@ -95,7 +130,7 @@ module.exports = async (req, res) => {
     return;
   }
   // Prefiere la tienda que traiga macros; si ninguna los trae, devuelve la primera que lo conozca.
-  let fallback = null;
+  let fallback: Hit | null = null;
   for (const store of STORES) {
     const hit = await lookup(store, ean).catch(() => null);
     if (!hit) continue;

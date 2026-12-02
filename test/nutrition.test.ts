@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as N from '../js/nutrition.js';
+import * as N from '../src/nutrition.ts';
 
 // Valores por 100 g tal como están en las fuentes.
 const TALLARIN = { id: 'tpca-a23', name: 'Fideo tallarín sancochado fortiticado con hierro', unit: 'g', k: 90, p: 3.1, c: 21.3, f: 0, fiber: 1.8, sugar: null, source: 'Tabla Peruana INS · A23' };
 const CARNE = { id: 'tpca-f88', name: 'Res, carne frita**', unit: 'g', k: 182, p: 15.4, c: 6.1, f: 10.7, fiber: null, sugar: null, source: 'Tabla Peruana INS · F88' };
-const LENTEJAS = { id: 'lentejas-cocidas', name: 'Lentejas sancochadas', unit: 'g', k: 116, p: 9, c: 20.1, f: 0.4, fiber: 7.9, sugar: 1.8, state: 'cocido' };
+const LENTEJAS = { id: 'lentejas-cocidas', name: 'Lentejas sancochadas', unit: 'g', k: 116, p: 9, c: 20.1, f: 0.4, fiber: 7.9, sugar: 1.8, state: 'cocido' as const };
 const HUEVO = { id: 'huevo', name: 'Huevo entero', unit: 'unidad', k: 72, p: 6.3, c: 0.4, f: 4.8 };
 
-const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 
 test('macrosFor: proporcional a 100 g y sin redondeo interno', () => {
   const m = N.macrosFor(CARNE, 150);
@@ -122,7 +122,7 @@ test('dayBreakdown: las comidas suman el día y los registros sin comida válida
 
 test('energyCheck: tallarín INS cuadra restando la fibra (no es error)', () => {
   const r = N.energyCheck(TALLARIN);
-  assert.equal(r.status, 'explained');
+  assert.ok(r.status === 'explained');
   assert.equal(r.best.id, 'available');
   close(r.atwater, 97.6);
   close(r.diff, -7.6);
@@ -135,12 +135,13 @@ test('energyCheck: carne F88 cuadra con 4/4/9', () => {
 test('energyCheck: lentejas USDA dentro de tolerancia y exactas con factores de la fuente', () => {
   assert.equal(N.energyCheck(LENTEJAS).status, 'ok');
   const src = N.energyModels(LENTEJAS, N.SOURCE_NOTES['lentejas-cocidas'].factors).find(m => m.id === 'source');
+  assert.ok(src);
   assert.ok(Math.abs(src.kcal - 116) < 1.5);
 });
 
 test('energyCheck: lentejas INS (T53) solo cuadran sin fibra', () => {
   const r = N.energyCheck({ k: 65, p: 6.4, c: 18.3, f: 0.1, fiber: 7.9 });
-  assert.equal(r.status, 'explained');
+  assert.ok(r.status === 'explained');
   assert.equal(r.best.id, 'available');
 });
 
@@ -190,8 +191,9 @@ test('foodAlerts: F88 se marca para revisar y las lentejas informan su fuente', 
 });
 
 test('Tabla Peruana: todos los registros se evalúan sin errores y los faltantes no son 0', () => {
-  const data = JSON.parse(readFileSync(new URL('../data/tabla-peruana.json', import.meta.url), 'utf8'));
-  const counts = {};
+  const data: { foods: [string, string, number, ...(number | null)[]][] } =
+    JSON.parse(readFileSync(new URL('../public/data/tabla-peruana.json', import.meta.url), 'utf8'));
+  const counts: Record<string, number> = {};
   data.foods.forEach(([code, , , k, p, c, f, fiber]) => {
     const r = N.energyCheck({ k, p, c, f, fiber });
     counts[r.status] = (counts[r.status] || 0) + 1;

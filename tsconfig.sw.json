@@ -1,0 +1,12 @@
+{
+  // Service worker: otro entorno (WebWorker), por eso va aparte de la app.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "WebWorker"],
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "skipLibCheck": true
+  },
+  "files": ["src/sw.ts"]
+}

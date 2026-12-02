@@ -1,9 +1,9 @@
-import { ACCOUNT_KEY, CONFIG_DESCRIPTIONS, DEFAULT_CONFIG, DEFAULT_FOODS, DEFAULT_ROUTINE, KEY_FIELD, LEGACY_KEY, LOCAL_MODE_KEY, MEALS, STORE_KEY, STORE_PREFIX, TABLES } from './data.js';
-import { $, nowIso } from './utils.js';
-import { renderAccount, showView } from './shell.js';
-import { fillForms, render } from './render.js';
-import { macrosFor } from './nutrition.js';
-import { GSheets } from './sheets.js';
+import { ACCOUNT_KEY, CONFIG_DESCRIPTIONS, DEFAULT_CONFIG, DEFAULT_FOODS, DEFAULT_ROUTINE, KEY_FIELD, LEGACY_KEY, LOCAL_MODE_KEY, MEALS, STORE_KEY, STORE_PREFIX, TABLES } from './data.ts';
+import { $, nowIso } from './utils.ts';
+import { renderAccount, showView } from './shell.ts';
+import { fillForms, render } from './render.ts';
+import { macrosFor } from './nutrition.ts';
+import { GSheets } from './sheets.ts';
 
 // ---------- Almacenamiento local (caché + cola de cambios pendientes) ----------
 //
@@ -11,12 +11,9 @@ import { GSheets } from './sheets.js';
 // varias personas pueden usar el mismo navegador sin mezclar datos. Sin sesión
 // iniciada se usa la copia anónima (fittracker-v2).
 
-/** @type {Db} */
-export let db;
-/** @type {Record<string, Record<string, any>>} */
-export let pending;
-/** @type {Account | null} */
-export let account;
+export let db: Db;
+export let pending: Record<string, Record<string, any>>;
+export let account: Account | null;
 
 export const emptyPending = () => Object.fromEntries(TABLES.map(t => [t, {}]));
 export const defaultDb = () => ({
@@ -25,8 +22,7 @@ export const defaultDb = () => ({
 });
 export const storeKey = () => (account?.email ? `${STORE_PREFIX}${account.email.toLowerCase()}` : STORE_KEY);
 
-/** @param {string} key */
-export function readJson(key) {
+export function readJson(key: string) {
   const raw = localStorage.getItem(key);
   if (raw == null) return null;
   try {
@@ -47,14 +43,12 @@ export function persist() {
   localStorage.setItem(storeKey(), JSON.stringify({ db, pending }));
 }
 
-/** @param {Row[]} list @param {string} field @param {Row} row @param {boolean} remove */
-export function upsertBy(list, field, row, remove) {
+export function upsertBy(list: Row[], field: string, row: Row, remove: boolean) {
   const i = list.findIndex(x => x[field] === row[field]);
   if (remove) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = row; else list.push(row);
 }
 
-/** @param {string} table @param {Row} row */
-export function applyRow(table, row) {
+export function applyRow(table: string, row: Row) {
   if (table === 'Config') db.config[row.key] = row.value;
   else if (table === 'Alimentos') upsertBy(db.foods, 'id', row, false);
   else if (table === 'Registros') upsertBy(db.entries, 'id', row, row.deleted);
@@ -63,24 +57,21 @@ export function applyRow(table, row) {
   else upsertBy(db.weights, 'date', row, row.deleted);
 }
 
-/** @param {string} table @param {Row} row */
-export function queueRow(table, row) {
+export function queueRow(table: string, row: Row) {
   if (table !== 'Config') row.updatedAt = nowIso();
   applyRow(table, row);
   pending[table][row[KEY_FIELD[table]]] = row;
 }
 
-/** @param {string} table @param {Row | Row[]} rows */
-export function change(table, rows) {
-  /** @type {Row[]} */ ([]).concat(rows).forEach(row => queueRow(table, row));
+export function change(table: string, rows: Row | Row[]) {
+  ([] as Row[]).concat(rows).forEach(row => queueRow(table, row));
   persist();
   render();
   scheduleFlush();
 }
 
 export const pendingCount = () => TABLES.reduce((n, t) => n + Object.keys(pending[t]).length, 0);
-/** @param {string} key */
-export const configRow = key => ({ key, value: db.config[key], description: CONFIG_DESCRIPTIONS[key] || '' });
+export const configRow = (key: string) => ({ key, value: db.config[key], description: CONFIG_DESCRIPTIONS[key] || '' });
 
 // Encola todo el contenido local para subirlo a una hoja nueva.
 export function queueEverything() {
@@ -108,29 +99,25 @@ export function migrateLegacy() {
       });
     });
   });
-  localStorage.setItem(LEGACY_KEY + '-respaldo', /** @type {string} */ (localStorage.getItem(LEGACY_KEY)));
+  localStorage.setItem(LEGACY_KEY + '-respaldo', localStorage.getItem(LEGACY_KEY) as string);
   localStorage.removeItem(LEGACY_KEY);
   persist();
 }
 
 // ---------- Cuenta de Google y sincronización ----------
 
-/** @param {Account | null} a */
-export function setAccount(a) { account = a; }
+export function setAccount(a: Account | null) { account = a; }
 
 export const isConnected = () => Boolean(account?.spreadsheetId && GSheets.hasToken());
 export let chain = Promise.resolve();
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-export let flushTimer;
+export let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** @param {() => any} task */
-export function serial(task) {
+export function serial(task: () => any) {
   chain = chain.then(task, task);
   return chain;
 }
 
-/** @param {string} text */
-export function setStatus(text) {
+export function setStatus(text: string) {
   $('status').textContent = text;
   $('connStatus').textContent = text;
   if (connecting) $('landingStatus').textContent = text;
@@ -143,10 +130,9 @@ export function idleStatus() {
   return n ? `${n} cambios pendientes de subir.` : `Guardado en tu Google Sheets · ${new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-/** @param {unknown} e */
-export function errorStatus(e) {
+export function errorStatus(e: unknown) {
   if (e instanceof GSheets.AuthError) return idleStatus();
-  return `No se pudo sincronizar: ${/** @type {Error} */ (e).message}. ${pendingCount()} cambios pendientes guardados en este navegador.`;
+  return `No se pudo sincronizar: ${(e as Error).message}. ${pendingCount()} cambios pendientes guardados en este navegador.`;
 }
 
 export async function flush() {
@@ -154,7 +140,7 @@ export async function flush() {
     const items = Object.entries(pending[table]);
     for (let i = 0; i < items.length; i += 300) {
       const chunk = items.slice(i, i + 300);
-      await GSheets.upsert(/** @type {{ spreadsheetId: string }} */ (account).spreadsheetId, table, chunk.map(([, row]) => row));
+      await GSheets.upsert((account as { spreadsheetId: string }).spreadsheetId, table, chunk.map(([, row]) => row));
       chunk.forEach(([key, row]) => { if (pending[table][key] === row) delete pending[table][key]; });
       persist();
     }
@@ -162,7 +148,7 @@ export async function flush() {
 }
 
 export async function pull() {
-  const data = await GSheets.load(/** @type {{ spreadsheetId: string }} */ (account).spreadsheetId, {
+  const data = await GSheets.load((account as { spreadsheetId: string }).spreadsheetId, {
     Alimentos: DEFAULT_FOODS.map(f => ({ ...f, updatedAt: nowIso() })),
     Rutina: DEFAULT_ROUTINE.map(x => ({ ...x, updatedAt: nowIso() })),
     Config: Object.keys(DEFAULT_CONFIG).map(key => ({ key, value: DEFAULT_CONFIG[key], description: CONFIG_DESCRIPTIONS[key] || '' }))
@@ -245,7 +231,7 @@ export async function connectGoogle() {
           localStorage.removeItem(STORE_KEY); // ya pertenecen a esta cuenta
         }
       }
-      /** @type {Account} */ (account).spreadsheetId = spreadsheetId;
+      (account as Account).spreadsheetId = spreadsheetId;
       localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
       persist();
     }
@@ -258,7 +244,7 @@ export async function connectGoogle() {
       loadStore();
       render();
     }
-    setStatus(`No se pudo conectar con Google: ${/** @type {Error} */ (e).message}.`);
+    setStatus(`No se pudo conectar con Google: ${(e as Error).message}.`);
     renderAccount();
   } finally {
     connecting = false;
