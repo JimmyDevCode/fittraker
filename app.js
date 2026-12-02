@@ -9,7 +9,9 @@ const TIPS_KEY = 'fittracker-tips-vistos';
 const MEALS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena'];
 const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const TABLES = ['Alimentos', 'Config', 'Registros', 'Peso', 'Rutina', 'Series'];
+/** @type {Record<string, string>} */
 const KEY_FIELD = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id' };
+/** @type {{ id: MacroId, label: string, unit: string, goal: string }[]} */
 const MACROS = [
   { id: 'k', label: 'Calorías', unit: 'kcal', goal: 'meta_kcal' },
   { id: 'p', label: 'Proteína', unit: 'g', goal: 'meta_proteina' },
@@ -17,12 +19,15 @@ const MACROS = [
   { id: 'f', label: 'Grasas', unit: 'g', goal: 'meta_grasas' }
 ];
 // Opcionales y sin meta: solo se suman si el alimento tiene el dato.
+/** @type {{ id: NutrientId, label: string, icon: string }[]} */
 const EXTRAS = [
   { id: 'fiber', label: 'Fibra', icon: '🌾' },
   { id: 'sugar', label: 'Azúcares', icon: '🍬' }
 ];
 const CONFIG_FIELDS = ['meta_kcal', 'meta_proteina', 'meta_carbohidratos', 'meta_grasas', 'altura_m', 'peso_inicial_kg', 'meta_sesiones_semana'];
+/** @type {Record<string, number>} */
 const DEFAULT_CONFIG = { meta_kcal: 2200, meta_proteina: 160, meta_carbohidratos: 220, meta_grasas: 73, altura_m: 1.7, peso_inicial_kg: 87, meta_sesiones_semana: 4 };
+/** @type {Record<string, string>} */
 const CONFIG_DESCRIPTIONS = {
   meta_kcal: 'Meta diaria de calorías (kcal)',
   meta_proteina: 'Meta diaria de proteína (g)',
@@ -36,7 +41,8 @@ const CONFIG_DESCRIPTIONS = {
 // El orden importa para migrar los datos de la v1 (guardaban el índice del alimento).
 // Valores por 100 g (unidad "g") o por unidad (unidad "unidad").
 // Estado solo cuando el nombre lo indica; fibra/azúcares/fuente solo si están verificados.
-const DEFAULT_FOODS = [
+/** @type {[string, string, Unit, number, number, number, number, FoodState?, number?, number?, string?][]} */
+const DEFAULT_FOOD_ROWS = [
   ['pollo-crudo', 'Pechuga de pollo cruda', 'g', 120, 23, 0, 2.6, 'crudo'],
   ['arroz-cocido', 'Arroz blanco cocido', 'g', 130, 2.7, 28.2, 0.3, 'cocido'],
   ['lentejas-cocidas', 'Lentejas sancochadas', 'g', 116, 9, 20.1, 0.4, 'cocido', 7.9, 1.8, Nutrition.SOURCE_NOTES['lentejas-cocidas'].source],
@@ -48,11 +54,14 @@ const DEFAULT_FOODS = [
   ['atun-agua', 'Atún al agua escurrido', 'g', 116, 25.5, 0, 0.8],
   ['aceite-oliva', 'Aceite de oliva', 'g', 884, 0, 0, 100],
   ['verduras', 'Verduras variadas', 'g', 30, 2, 5, 0.3]
-].map(([id, name, unit, k, p, c, f, state = '', fiber = null, sugar = null, source = '']) =>
+];
+/** @type {Food[]} */
+const DEFAULT_FOODS = DEFAULT_FOOD_ROWS.map(([id, name, unit, k, p, c, f, state = '', fiber = null, sugar = null, source = '']) =>
   ({ id, name, unit, k, p, c, f, fiber, sugar, state, source, active: true }));
 
 // Rutina inicial: se copia a la hoja Rutina al crearla y luego se edita allí.
-const DEFAULT_ROUTINE = [
+/** @type {[string, string, string, number, string, string, number, number, number, string, string, string][]} */
+const DEFAULT_ROUTINE_ROWS = [
   ['push-press-plano', 'Push', 'Lunes', 1, 'Press de pecho plano (Máquina o Banca)', 'Pecho', 3, 6, 8, '1–2', '50%×8 · 80%×3-4', '2–3 min | Pesado y controlado (2 seg al bajar).'],
   ['push-press-inclinado', 'Push', 'Lunes', 2, 'Press inclinado en máquina', 'Pecho', 3, 6, 8, '1–2', '75%×4', '2–3 min | Enfoque en pecho superior.'],
   ['push-peck-deck', 'Push', 'Lunes', 3, 'Peck deck (Aperturas en máquina)', 'Pecho', 2, 8, 10, '0–1', '', '90 seg | Pausa de 1 segundo atrás donde el pecho se estira al máximo.'],
@@ -82,7 +91,9 @@ const DEFAULT_ROUTINE = [
   ['piernab-spanish-squat', 'Pierna B', 'Viernes', 4, 'Spanish Squat (con banda) o Prensa 1 pierna', 'Cuádriceps', 2, 8, 10, '2', '50%×6', '2 min | [ANTI-HOFFITIS] Tibia 100% vertical.'],
   ['piernab-pantorrilla', 'Pierna B', 'Viernes', 5, 'Pantorrillas (Rango sin bloqueo)', 'Pantorrillas', 3, 10, 12, '1', '', '90 seg | 2 seg de pausa abajo sin trabar rodilla.'],
   ['piernab-crunch', 'Pierna B', 'Viernes', 6, 'Crunch abdominal en polea + Plancha', 'Core / Abdomen', 2, 8, 12, '1', '', '60 seg | Core con carga progresiva.']
-].map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
+];
+/** @type {RoutineItem[]} */
+const DEFAULT_ROUTINE = DEFAULT_ROUTINE_ROWS.map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
   ({ id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes, active: true }));
 
 // ---------- Utilidades ----------
@@ -91,28 +102,34 @@ const DEFAULT_ROUTINE = [
 const $ = id => /** @type {AppElement} */ (document.getElementById(id));
 const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 // Copia el texto de cada <th> a data-label para que las tablas apiladas (móvil) muestren su etiqueta.
+/** @param {AppElement} tbody */
 const labelCells = tbody => {
-  const heads = [...tbody.closest('table').tHead.rows[0].cells].map(c => c.textContent);
+  const heads = [.../** @type {AppElement & { tHead: HTMLTableSectionElement }} */ (tbody.closest('table')).tHead.rows[0].cells].map(c => /** @type {string} */ (c.textContent));
   for (const row of tbody.rows) [...row.cells].forEach((c, i) => { if (c.colSpan === 1) c.dataset.label = heads[i]; });
 };
 const { round1, fmt1, fmtInt } = Nutrition;
 const nowIso = () => new Date().toISOString();
-const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const newId = () => (window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+/** @param {unknown} v */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const newId = () => (/** @type {Partial<Crypto> | undefined} */ (window.crypto)?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const numOrNull = Nutrition.toNumberOrNull;
 
+/** @param {Date} d */
 function dateKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+/** @param {string} k */
 function parseKey(k) {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d, 12);
 }
+/** @param {Date} d @param {number} n */
 function addDays(d, n) {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
   return x;
 }
+/** @param {string} s */
 function slug(s) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 }
@@ -142,6 +159,7 @@ const defaultDb = () => ({
 });
 const storeKey = () => (account?.email ? `${STORE_PREFIX}${account.email.toLowerCase()}` : STORE_KEY);
 
+/** @param {string} key */
 function readJson(key) {
   const raw = localStorage.getItem(key);
   if (raw == null) return null;
@@ -163,11 +181,13 @@ function persist() {
   localStorage.setItem(storeKey(), JSON.stringify({ db, pending }));
 }
 
+/** @param {Row[]} list @param {string} field @param {Row} row @param {boolean} remove */
 function upsertBy(list, field, row, remove) {
   const i = list.findIndex(x => x[field] === row[field]);
   if (remove) { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = row; else list.push(row);
 }
 
+/** @param {string} table @param {Row} row */
 function applyRow(table, row) {
   if (table === 'Config') db.config[row.key] = row.value;
   else if (table === 'Alimentos') upsertBy(db.foods, 'id', row, false);
@@ -177,20 +197,23 @@ function applyRow(table, row) {
   else upsertBy(db.weights, 'date', row, row.deleted);
 }
 
+/** @param {string} table @param {Row} row */
 function queueRow(table, row) {
   if (table !== 'Config') row.updatedAt = nowIso();
   applyRow(table, row);
   pending[table][row[KEY_FIELD[table]]] = row;
 }
 
+/** @param {string} table @param {Row | Row[]} rows */
 function change(table, rows) {
-  [].concat(rows).forEach(row => queueRow(table, row));
+  /** @type {Row[]} */ ([]).concat(rows).forEach(row => queueRow(table, row));
   persist();
   render();
   scheduleFlush();
 }
 
 const pendingCount = () => TABLES.reduce((n, t) => n + Object.keys(pending[t]).length, 0);
+/** @param {string} key */
 const configRow = key => ({ key, value: db.config[key], description: CONFIG_DESCRIPTIONS[key] || '' });
 
 // Encola todo el contenido local para subirlo a una hoja nueva.
@@ -219,7 +242,7 @@ function migrateLegacy() {
       });
     });
   });
-  localStorage.setItem(LEGACY_KEY + '-respaldo', localStorage.getItem(LEGACY_KEY));
+  localStorage.setItem(LEGACY_KEY + '-respaldo', /** @type {string} */ (localStorage.getItem(LEGACY_KEY)));
   localStorage.removeItem(LEGACY_KEY);
   persist();
 }
@@ -228,13 +251,16 @@ function migrateLegacy() {
 
 const isConnected = () => Boolean(account?.spreadsheetId && GSheets.hasToken());
 let chain = Promise.resolve();
+/** @type {ReturnType<typeof setTimeout> | undefined} */
 let flushTimer;
 
+/** @param {() => any} task */
 function serial(task) {
   chain = chain.then(task, task);
   return chain;
 }
 
+/** @param {string} text */
 function setStatus(text) {
   $('status').textContent = text;
   $('connStatus').textContent = text;
@@ -248,9 +274,10 @@ function idleStatus() {
   return n ? `${n} cambios pendientes de subir.` : `Guardado en tu Google Sheets · ${new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+/** @param {unknown} e */
 function errorStatus(e) {
   if (e instanceof GSheets.AuthError) return idleStatus();
-  return `No se pudo sincronizar: ${e.message}. ${pendingCount()} cambios pendientes guardados en este navegador.`;
+  return `No se pudo sincronizar: ${/** @type {Error} */ (e).message}. ${pendingCount()} cambios pendientes guardados en este navegador.`;
 }
 
 async function flush() {
@@ -258,7 +285,7 @@ async function flush() {
     const items = Object.entries(pending[table]);
     for (let i = 0; i < items.length; i += 300) {
       const chunk = items.slice(i, i + 300);
-      await GSheets.upsert(account.spreadsheetId, table, chunk.map(([, row]) => row));
+      await GSheets.upsert(/** @type {{ spreadsheetId: string }} */ (account).spreadsheetId, table, chunk.map(([, row]) => row));
       chunk.forEach(([key, row]) => { if (pending[table][key] === row) delete pending[table][key]; });
       persist();
     }
@@ -266,7 +293,7 @@ async function flush() {
 }
 
 async function pull() {
-  const data = await GSheets.load(account.spreadsheetId, {
+  const data = await GSheets.load(/** @type {{ spreadsheetId: string }} */ (account).spreadsheetId, {
     Alimentos: DEFAULT_FOODS.map(f => ({ ...f, updatedAt: nowIso() })),
     Rutina: DEFAULT_ROUTINE.map(x => ({ ...x, updatedAt: nowIso() })),
     Config: Object.keys(DEFAULT_CONFIG).map(key => ({ key, value: DEFAULT_CONFIG[key], description: CONFIG_DESCRIPTIONS[key] || '' }))
@@ -349,7 +376,7 @@ async function connectGoogle() {
           localStorage.removeItem(STORE_KEY); // ya pertenecen a esta cuenta
         }
       }
-      account.spreadsheetId = spreadsheetId;
+      /** @type {Account} */ (account).spreadsheetId = spreadsheetId;
       localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
       persist();
     }
@@ -362,7 +389,7 @@ async function connectGoogle() {
       loadStore();
       render();
     }
-    setStatus(`No se pudo conectar con Google: ${e.message}.`);
+    setStatus(`No se pudo conectar con Google: ${/** @type {Error} */ (e).message}.`);
     renderAccount();
   } finally {
     connecting = false;
@@ -410,7 +437,7 @@ function bindTips() {
   const seen = new Set(readJson(TIPS_KEY) || []);
   document.querySelectorAll('[data-tip]').forEach(tip => {
     tip.hidden = seen.has(tip.dataset.tip);
-    tip.querySelector('[data-tip-close]').onclick = () => {
+    /** @type {AppElement} */ (tip.querySelector('[data-tip-close]')).onclick = () => {
       tip.hidden = true;
       seen.add(tip.dataset.tip);
       localStorage.setItem(TIPS_KEY, JSON.stringify([...seen]));
@@ -424,13 +451,15 @@ function bindInstall() {
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const buttons = document.querySelectorAll('[data-install]');
+  /** @type {BeforeInstallPromptEvent | null} */
   let deferred = null;
+  /** @param {boolean} visible */
   const show = visible => buttons.forEach(b => { b.hidden = !visible; });
 
   show(!installed && ios);
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
-    deferred = e;
+    deferred = /** @type {BeforeInstallPromptEvent} */ (e);
     show(true);
   });
   window.addEventListener('appinstalled', () => { deferred = null; show(false); });
@@ -474,8 +503,10 @@ function renderAccount() {
 
 // ---------- Dominio ----------
 
+/** @param {{ goal: string }} m */
 const goal = m => Number(db.config[m.goal]) || DEFAULT_CONFIG[m.goal];
 const activeFoods = () => db.foods.filter(f => f.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+/** @param {string} key */
 const entriesOn = key => db.entries.filter(e => e.date === key);
 
 // Cálculos en nutrition.js: sin redondeo interno y sin convertir datos faltantes en 0.
@@ -494,20 +525,30 @@ const sortedWeights = () => db.weights.toSorted((a, b) => a.date.localeCompare(b
 const TAB_KEY = 'fittracker-tab';
 const TABS = ['hoy', 'entreno', 'progreso', 'ajustes'];
 const WEIGHT_STEP = 2.5;
-let activeTab = TABS.includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'hoy';
+let activeTab = TABS.includes(/** @type {string} */ (localStorage.getItem(TAB_KEY))) ? /** @type {string} */ (localStorage.getItem(TAB_KEY)) : 'hoy';
+/** @type {Record<string, string | undefined>} */
 const sessionPick = {}; // sesión elegida a mano por fecha (si aún no hay series)
+/** @type {Record<string, Record<string, string>>} */
 const drafts = {};      // valores escritos y aún no guardados, para no perderlos al re-renderizar
+/** @type {Record<string, number>} */
 const extraSets = {};   // filas extra añadidas con "+ Serie"
 
+/** @param {number} w */
 const roundStep = w => Math.round(w / WEIGHT_STEP) * WEIGHT_STEP;
+/** @param {unknown} w */
 const fmtKg = w => `${round1(w)} kg`;
+/** @param {string} k */
 const shortDate = k => parseKey(k).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
 const activeRoutine = () => db.routine.filter(x => x.active !== false);
+/** @param {string} session */
 const exercisesOf = session => activeRoutine().filter(x => x.session === session).sort((a, b) => (a.order || 0) - (b.order || 0));
+/** @param {string} key */
 const setsOn = key => db.sets.filter(x => x.date === key);
+/** @param {string} date @param {string | undefined} exId @param {number | string | undefined} n */
 const setKey = (date, exId, n) => `${date}|${exId}|${n}`;
 
 function sessions() {
+  /** @type {Record<string, number>} */
   const byName = {};
   activeRoutine().forEach(x => {
     const day = DAY_NAMES.indexOf(x.day);
@@ -517,13 +558,16 @@ function sessions() {
 }
 
 // Sesión más frecuente entre las series del día.
+/** @param {string} key */
 function loggedSession(key) {
+  /** @type {Record<string, number>} */
   const count = {};
   setsOn(key).forEach(x => { count[x.session] = (count[x.session] || 0) + 1; });
   return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
 }
 
 // Sugerencia: la primera sesión de la semana que aún no hiciste antes de esta fecha.
+/** @param {string} key */
 function suggestedSession(key) {
   const list = sessions();
   if (!list.length) return null;
@@ -532,10 +576,12 @@ function suggestedSession(key) {
   return (next || list.find(x => x.day === (parseKey(key).getDay() + 6) % 7) || list[0]).name;
 }
 
+/** @param {string} key */
 function currentSession(key) {
   return sessionPick[key] || loggedSession(key) || suggestedSession(key);
 }
 
+/** @param {string} exId @param {string} beforeKey */
 function lastPerformance(exId, beforeKey) {
   const prev = db.sets.filter(x => x.exerciseId === exId && x.date < beforeKey);
   if (!prev.length) return null;
@@ -544,11 +590,12 @@ function lastPerformance(exId, beforeKey) {
 }
 
 // Doble progresión: si todas las series llegaron al tope del rango, sube peso; si no, suma reps.
+/** @param {RoutineItem} ex @param {{ date: string, sets: SetLog[] } | null} last */
 function progression(ex, last) {
   if (!last) return { weight: null, reps: ex.repsMin, text: `Primera vez: elige un peso que te deje RIR ${ex.rirTarget || '1–2'} en ${ex.repsMin}–${ex.repsMax} reps.`, cls: '' };
   const top = Math.max(...last.sets.map(x => Number(x.weight) || 0));
   const work = last.sets.filter(x => Number(x.weight) === top);
-  const allTop = work.length >= ex.sets && work.every(x => x.reps >= ex.repsMax);
+  const allTop = work.length >= ex.sets && work.every(x => /** @type {number} */ (x.reps) >= ex.repsMax);
   if (allTop && top > 0) {
     return { weight: top + WEIGHT_STEP, reps: ex.repsMin, text: `⬆️ Sube a ${fmtKg(top + WEIGHT_STEP)}: llegaste a ${ex.repsMax} reps en todas las series.`, cls: 'up' };
   }
@@ -556,6 +603,7 @@ function progression(ex, last) {
   return { weight: top, reps: null, text: `🔄 Mantén ${fmtKg(top)} y busca +1 rep por serie hasta llegar a ${ex.repsMax}.`, cls: '' };
 }
 
+/** @param {RoutineItem} ex @param {number} weight */
 function warmupHtml(ex, weight) {
   const steps = [...String(ex.warmup || '').matchAll(/(\d+(?:[.,]\d+)?)\s*%\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)/gi)];
   if (!steps.length) return '';
@@ -569,6 +617,7 @@ function warmupHtml(ex, weight) {
 }
 
 // Las notas tienen el formato "2–3 min | técnica"; la parte antes de "|" es el descanso.
+/** @param {unknown} notes */
 function splitNotes(notes) {
   const [head, ...rest] = String(notes || '').split('|');
   return rest.length && /\d\s*(min|seg|s)\b/i.test(head) ? { rest: head.trim(), tech: rest.join('|').trim() } : { rest: '', tech: String(notes || '').trim() };
@@ -585,6 +634,7 @@ function renderTabs() {
   $('app').dataset.tab = activeTab;
 }
 
+/** @param {string} tab */
 function goTab(tab) {
   if (tab === activeTab) return;
   activeTab = tab;
@@ -618,7 +668,7 @@ function renderWorkout() {
     const mine = daySets.filter(x => x.exerciseId === ex.id).sort((a, b) => a.setNo - b.setNo);
     const rows = Math.max(Number(ex.sets) || 1, ...mine.map(x => x.setNo), 0) + (extraSets[key + '|' + ex.id] || 0);
     const firstWeight = Number(mine[0]?.weight) || prog.weight;
-    const warm = warmupHtml(ex, firstWeight);
+    const warm = warmupHtml(ex, /** @type {number} */ (firstWeight));
     const notes = splitNotes(ex.notes);
     const setRows = Array.from({ length: rows }, (_, idx) => {
       const n = idx + 1;
@@ -626,7 +676,8 @@ function renderWorkout() {
       const draft = drafts[setKey(key, ex.id, n)] || {};
       const prevSet = last?.sets.find(x => x.setNo === n);
       const phW = prog.weight ?? '';
-      const phR = prog.reps ?? (prevSet ? Math.min(prevSet.reps + 1, ex.repsMax) : ex.repsMin);
+      const phR = prog.reps ?? (prevSet ? Math.min(/** @type {number} */ (prevSet.reps) + 1, ex.repsMax) : ex.repsMin);
+      /** @param {'weight' | 'reps' | 'rir'} f */
       const val = f => esc(draft[f] ?? saved?.[f] ?? '');
       return `<div class="set${saved ? ' saved' : ''}" data-ex="${esc(ex.id)}" data-n="${n}">` +
         `<span class="set-n">${n}</span>` +
@@ -655,13 +706,16 @@ function renderWorkout() {
   labelCells($('routine'));
 }
 
+/** @param {AppElement} row */
 function saveSet(row) {
   const key = dateKey(selectedDate);
   const ex = db.routine.find(x => x.id === row.dataset.ex);
   if (!ex) return;
   const n = Number(row.dataset.n);
-  const input = f => row.querySelector(`[data-f="${f}"]`);
+  /** @param {string} f */
+  const input = f => /** @type {AppElement} */ (row.querySelector(`[data-f="${f}"]`));
   // Campo vacío = usar el valor sugerido (placeholder), para registrar rápido en el gimnasio.
+  /** @param {string} f */
   const read = f => numOrNull(input(f).value.trim() || (f === 'rir' ? '' : input(f).placeholder));
   const weight = read('weight');
   const reps = read('reps');
@@ -676,6 +730,7 @@ function saveSet(row) {
   });
 }
 
+/** @param {AppElement} row */
 function deleteSet(row) {
   const key = dateKey(selectedDate);
   const s = db.sets.find(x => x.date === key && x.exerciseId === row.dataset.ex && x.setNo === Number(row.dataset.n));
@@ -687,9 +742,9 @@ function deleteSet(row) {
 
 function bindWorkoutEvents() {
   const tabs = [...document.querySelectorAll('[data-tab]')];
-  tabs.forEach(b => { b.onclick = () => goTab(b.dataset.tab); });
+  tabs.forEach(b => { b.onclick = () => goTab(/** @type {string} */ (b.dataset.tab)); });
   // Patrón de pestañas: las flechas mueven el foco y Enter/Espacio (click nativo) selecciona.
-  document.querySelector('[role="tablist"]').onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
+  /** @type {AppElement} */ (document.querySelector('[role="tablist"]')).onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
     const i = tabs.indexOf(/** @type {AppElement} */ (document.activeElement));
     if (i < 0) return;
     const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
@@ -700,7 +755,7 @@ function bindWorkoutEvents() {
     target.tabIndex = 0;
     target.focus();
   };
-  document.querySelector('[role="tablist"]').addEventListener('focusout', /** @param {DomEvent<FocusEvent>} e */ e => {
+  /** @type {AppElement} */ (document.querySelector('[role="tablist"]')).addEventListener('focusout', /** @param {DomEvent<FocusEvent>} e */ e => {
     if (!e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) renderTabs();
   });
   $('sessions').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
@@ -755,7 +810,9 @@ function render() {
 function trainingStreak() {
   const min = Number(db.config.meta_sesiones_semana) || DEFAULT_CONFIG.meta_sesiones_semana;
   const days = new Set(db.sets.map(x => x.date));
+  /** @param {Date} d */
   const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+  /** @param {Date} start */
   const countWeek = start => Array.from({ length: 7 }, (_, i) => dateKey(addDays(start, i))).filter(k => days.has(k)).length;
   let week = monday(parseKey(dateKey(new Date())));
   const thisWeek = countWeek(week);
@@ -770,8 +827,10 @@ function trainingStreak() {
 
 function proteinStreak() {
   const target = goal(MACROS[1]);
+  /** @type {Record<string, number>} */
   const byDate = {};
   db.entries.forEach(e => { byDate[e.date] = (byDate[e.date] || 0) + (Number(e.p) || 0); });
+  /** @param {string} k */
   const met = k => (byDate[k] || 0) >= target;
   let d = parseKey(dateKey(new Date()));
   const today = met(dateKey(d));
@@ -783,6 +842,7 @@ function proteinStreak() {
 function renderStreaks() {
   const t = trainingStreak();
   const p = proteinStreak();
+  /** @param {number} n @param {string} one @param {string} many */
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   $('streaks').innerHTML =
     `<div class="streak${t.streak ? ' on' : ''}"><b>🏋️ ${plural(t.streak, 'semana', 'semanas')}</b>` +
@@ -819,10 +879,12 @@ function renderHeader() {
 function renderCalendar() {
   const today = dateKey(new Date());
   const selected = dateKey(selectedDate);
+  /** @type {Record<string, number>} */
   const kcalByDate = {};
   db.entries.forEach(e => { kcalByDate[e.date] = (kcalByDate[e.date] || 0) + (Number(e.k) || 0); });
   const training = activeTab === 'entreno';
   const weightByDate = activeTab === 'progreso' ? Object.fromEntries(db.weights.map(w => [w.date, w.weight])) : null;
+  /** @param {Date} d */
   const dayButton = d => {
     const k = dateKey(d);
     if (weightByDate) {
@@ -858,6 +920,7 @@ function renderCalendar() {
   } else {
     const days = weekKeys().map(parseKey);
     days.forEach(d => cells.push(dayButton(d)));
+    /** @param {Date} d */
     const fmt = d => d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
     title = `${fmt(days[0])} – ${fmt(days[6])} ${days[6].getFullYear()}`;
   }
@@ -865,6 +928,7 @@ function renderCalendar() {
   $('days').innerHTML = cells.join('');
 }
 
+/** @param {number} step */
 function moveCalendar(step) {
   if (calendarExpanded) {
     viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + step, 1, 12);
@@ -890,6 +954,7 @@ function renderMetrics() {
   renderMiniStatus(t);
 }
 
+/** @param {Totals} t */
 function renderMiniStatus(t) {
   const [k, p] = [MACROS[0], MACROS[1]];
   const gk = goal(k), gp = goal(p);
@@ -910,6 +975,7 @@ const metricsObserver = new IntersectionObserver(([e]) => {
 });
 metricsObserver.observe($('metrics'));
 
+/** @param {Totals} t */
 function extrasLine(t) {
   const parts = EXTRAS.map(x => {
     const missing = t.missing[x.id];
@@ -926,6 +992,7 @@ function renderMeals() {
   const day = Nutrition.dayBreakdown(entriesOn(dateKey(selectedDate)), MEALS);
   if (!day.consistent) console.error('FitTracker: los totales por comida no suman el total del día', day);
   $('dayLabel').textContent = selectedDate.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  /** @param {string} meal @param {number} i @param {Entry[]} list @param {Totals} t */
   const card = (meal, i, list, t) => {
     const items = list.length
       ? list.map(e => `<div class="entry"><div>${esc(e.food)}${e.meal !== meal ? ` <small class="muted">(${esc(e.meal) || 'sin comida'})</small>` : ''}<br><small>${esc(e.amount)} ${esc(e.unit)} · ${fmtInt(e.k, ' kcal')} · ${fmt1(e.p, ' g')} proteína</small></div>` +
@@ -955,9 +1022,10 @@ function renderWeek() {
   const dayTotals = keys.map(k => totals(entriesOn(k)));
   const sum = totals(dayTotals);
   const logged = keys.filter(k => entriesOn(k).length).length;
+  /** @param {Record<MacroId, number>} t @param {{ id: MacroId }} m */
   const cell = (t, m) => (m.id === 'k' ? Math.round(t[m.id]) : round1(t[m.id]) + ' g');
   const rows = keys.map((k, i) => `<tr><td>${DAY_NAMES[i]} <small class="muted">${k}</small></td>${MACROS.map(m => `<td>${cell(dayTotals[i], m)}</td>`).join('')}</tr>`);
-  const avg = Object.fromEntries(MACROS.map(m => [m.id, logged ? sum[m.id] / logged : 0]));
+  const avg = /** @type {Record<MacroId, number>} */ (Object.fromEntries(MACROS.map(m => [m.id, logged ? sum[m.id] / logged : 0])));
   rows.push(`<tr class="foot"><td><b>Total</b></td>${MACROS.map(m => `<td><b>${cell(sum, m)}</b></td>`).join('')}</tr>`);
   rows.push(`<tr class="foot"><td><b>Promedio</b> <small class="muted">${logged} días con registros</small></td>${MACROS.map(m => `<td><b>${cell(avg, m)}</b></td>`).join('')}</tr>`);
   $('weekly').innerHTML = rows.join('');
@@ -979,12 +1047,17 @@ function renderWeights() {
   labelCells($('weights'));
 }
 
+/** @param {unknown} s */
 const normalizeText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** @param {Partial<Food>} f */
 const stateTag = f => { const s = Nutrition.normalizeState(f.state); return s ? ` <small class="muted">· ${Nutrition.STATES[s]}</small>` : ''; };
 // Solo informa: nunca cambia las kcal declaradas por la fuente.
+/** @param {Partial<Food>} f */
 const importedTag = f => (Nutrition.isImported(f) ? ' <small class="muted">· No medido en Perú</small>' : '');
+/** @param {ReturnType<typeof Nutrition.foodAlerts>} a */
 const alertTag = a => (a.level === 'warn' ? ` <span title="${esc(a.messages.join('\n'))}" aria-label="Revisar: ${esc(a.messages.join('. '))}">⚠️</span>` : '');
+/** @param {ReturnType<typeof Nutrition.foodAlerts>} a */
 const alertText = a => (a.level ? `${a.level === 'warn' ? '⚠️ Revisar' : 'ℹ️'}: ${a.messages.join(' ')}` : '');
 
 function renderFoodTable() {
@@ -1018,6 +1091,7 @@ function renderFoods() {
   updateUnit(false);
 }
 
+/** @param {boolean} resetAmount */
 function updateUnit(resetAmount) {
   const food = db.foods.find(f => f.id === $('food').value);
   if (!food) return;
@@ -1030,7 +1104,7 @@ function updateUnit(resetAmount) {
 }
 
 function fillForms() {
-  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = db.config[k] ?? DEFAULT_CONFIG[k]; });
+  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = /** @type {any} */ (db.config[k] ?? DEFAULT_CONFIG[k]); });
   fillWeightForm();
 }
 
@@ -1040,9 +1114,10 @@ function fillWeightForm() {
   $('waist').value = String(w?.waist ?? '');
   $('bodyFat').value = String(w?.bodyFat ?? '');
   $('weightNote').value = w?.note ?? '';
-  $('weightForm').querySelector('button').textContent = w ? 'Actualizar' : 'Guardar';
+  /** @type {AppElement} */ ($('weightForm').querySelector('button')).textContent = w ? 'Actualizar' : 'Guardar';
 }
 
+/** @param {Date} d */
 function selectDate(d) {
   selectedDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
   viewMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12);
@@ -1052,14 +1127,16 @@ function selectDate(d) {
 
 // ---------- Tabla Peruana de Composición de Alimentos ----------
 
+/** @type {CatalogFood[] | null} */
 let catalog = null;
+/** @type {Promise<void> | null} */
 let catalogLoading = null;
 
 function loadCatalog() {
   catalogLoading ||= fetch('data/tabla-peruana.json')
     .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then(data => {
-      catalog = data.foods.map(([code, name, group, k, p, c, f, fiber]) => ({
+      catalog = data.foods.map(/** @param {[string, string, number, Nutrient, Nutrient, Nutrient, Nutrient, Nutrient]} row */ ([code, name, group, k, p, c, f, fiber]) => ({
         code, id: catalogId(code), name, group: data.groups[group], k, p, c, f, fiber, unit: 'g',
         source: `Tabla Peruana INS · ${code}`, search: normalizeText(name)
       }));
@@ -1072,6 +1149,7 @@ function loadCatalog() {
   return catalogLoading;
 }
 
+/** @param {string} code */
 const catalogId = code => `tpca-${code.toLowerCase()}`;
 
 function renderCatalog() {
@@ -1080,9 +1158,10 @@ function renderCatalog() {
   if (!catalog) { $('tpcaResults').innerHTML = '<p class="muted">Cargando tabla…</p>'; loadCatalog(); return; }
   const words = query.split(/\s+/);
   const matches = catalog.filter(x => words.every(w => x.search.includes(w)))
-    .sort((a, b) => (b.search.startsWith(words[0]) - a.search.startsWith(words[0])) || a.name.length - b.name.length)
+    .sort((a, b) => (/** @type {number} */ (/** @type {unknown} */ (b.search.startsWith(words[0]))) - /** @type {number} */ (/** @type {unknown} */ (a.search.startsWith(words[0])))) || a.name.length - b.name.length)
     .slice(0, 30);
   const mine = new Set(activeFoods().map(f => f.id));
+  /** @param {unknown} v */
   const val = (v, unit = ' g') => (hasValue(v) ? round1(v) + unit : '—');
   $('tpcaResults').innerHTML = matches.length ? matches.map(x => `<div class="tpca-item"><div><b>${esc(x.name)}</b>${importedTag(x)}` +
     `<small>${esc(x.group)} · ${val(x.k, ' kcal')} · P ${val(x.p)} · C ${val(x.c)} · G ${val(x.f)} · Fibra ${val(x.fiber)}${alertTag(Nutrition.foodAlerts(x))}</small></div>` +
@@ -1093,10 +1172,11 @@ function renderCatalog() {
     : '<p class="muted">Sin resultados. Prueba con otra palabra (ej. "pechuga" en vez de "pechuga de pollo").</p>';
 }
 
+/** @param {string | undefined} code */
 function addFromCatalog(code) {
   const x = catalog?.find(item => item.code === code);
   if (!x) return;
-  const id = catalogId(code);
+  const id = catalogId(/** @type {string} */ (code));
   const existing = db.foods.find(f => f.id === id);
   // Un dato que la tabla no trae queda como null (sin dato), no como 0.
   const food = {
@@ -1114,11 +1194,15 @@ function addFromCatalog(code) {
 // ---------- Código de barras ----------
 
 const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+/** @type {MediaStream | null} */
 let scanStream = null;
 let scanRunning = false;
+/** @type {string | null} */
 let pendingFoodSource = null;
 
+/** @type {ReturnType<typeof setTimeout> | undefined} */
 let toastTimer;
+/** @param {string} text */
 function toast(text, ms = 5000) {
   // Con el escáner (modal) abierto el aviso quedaría detrás e inerte: se muestra dentro del diálogo.
   if ($('scanDialog').open) { setScanStatus(text); return; }
@@ -1136,8 +1220,10 @@ function toast(text, ms = 5000) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
+/** @param {string} text */
 const setScanStatus = text => { $('scanStatus').textContent = text; };
 
+/** @param {string} src */
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
@@ -1152,17 +1238,17 @@ function loadScript(src) {
 async function makeDetector() {
   if ('BarcodeDetector' in window) {
     const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-    return async video => (await detector.detect(video))[0]?.rawValue;
+    return /** @param {AppElement} video */ async video => (await detector.detect(video))[0]?.rawValue;
   }
   if (!window.ZXing) await loadScript(ZXING_URL);
   const hints = new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E]]]);
   const reader = new ZXing.MultiFormatReader();
   reader.setHints(hints);
   const canvas = document.createElement('canvas');
-  return async video => {
+  return /** @param {AppElement} video */ async video => {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0);
+    /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).drawImage(video, 0, 0);
     try {
       const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvas)));
       return reader.decode(bitmap).getText();
@@ -1213,12 +1299,14 @@ async function startScan() {
   }
 }
 
+/** @param {string} msg */
 function noCamera(msg) {
   $('scanCam').hidden = true;
   setScanStatus(msg);
   $('scanName').focus();
 }
 
+/** @param {string} message */
 function showFoodForm(message) {
   goTab('ajustes');
   $('foodsPanel').open = true;
@@ -1227,6 +1315,7 @@ function showFoodForm(message) {
   toast(message);
 }
 
+/** @param {string} code */
 async function lookupBarcode(code) {
   const mine = db.foods.find(f => f.active !== false && f.source?.includes(`EAN ${code}`));
   if (mine) {
@@ -1240,6 +1329,7 @@ async function lookupBarcode(code) {
   resetFoodForm();
   const sources = [];
   let name = '';
+  /** @type {Record<string, any>} */
   let values = {};
   let networkError = false;
 
@@ -1281,6 +1371,7 @@ async function lookupBarcode(code) {
   presentFood(name, values, sources, code);
 }
 
+/** @param {string} name @param {Record<string, any>} values @param {string[]} sources @param {string} [code] */
 function presentFood(name, values, sources, code) {
   resetFoodForm();
   pendingFoodSource = `${sources.join(' + ')}${code ? ` · EAN ${code}` : ''}`;
@@ -1296,6 +1387,7 @@ function presentFood(name, values, sources, code) {
 // ---------- Lista de compras (solo local, no se sincroniza) ----------
 
 const SHOP_KEY = 'fittracker-shopping';
+/** @type {ShopItem[]} */
 let shopping = readJson(SHOP_KEY) || [];
 
 function saveShopping() {
@@ -1316,6 +1408,7 @@ function renderShopping() {
   $('shopTotal').textContent = `Total pendiente: S/ ${total.toFixed(2)}`;
 }
 
+/** @param {StoreResult} r */
 function addToShopping(r) {
   const id = `${r.store}|${r.ean || r.name}`;
   if (shopping.some(i => i.id === id)) { toast('Ya está en tu lista 🛒'); return; }
@@ -1324,7 +1417,9 @@ function addToShopping(r) {
   $('shopPanel').open = true;
 }
 
+/** @type {StoreResult[]} */
 let nameResults = [];
+/** @type {ReturnType<typeof setTimeout> | undefined} */
 let nameTimer;
 
 async function searchByName() {
@@ -1350,7 +1445,7 @@ async function searchByName() {
         const meta = [r.quantity, r.store].filter(Boolean).map(esc).join(' · ');
         const off = r.listPrice && r.price ? Math.round((1 - r.price / r.listPrice) * 100) : 0;
         const price = r.price
-          ? `<span class="scan-price"><b>S/ ${r.price.toFixed(2)}</b>${off ? `<s>S/ ${r.listPrice.toFixed(2)}</s>` : ''}</span>`
+          ? `<span class="scan-price"><b>S/ ${r.price.toFixed(2)}</b>${off ? `<s>S/ ${/** @type {number} */ (r.listPrice).toFixed(2)}</s>` : ''}</span>`
           : '';
         const deal = off ? '<i class="deal">OFERTA -' + off + '%</i>' : '';
         return `<div class="scan-row"><button type="button" class="tpca-item scan-result" data-result="${i}"><span><b>${esc(r.name)}</b>${price}<span class="scan-chips">${deal}${chips}</span>${meta ? `<small>${meta}</small>` : ''}</span><span aria-hidden="true">›</span></button><button type="button" class="secondary scan-cart" data-cart="${i}" aria-label="Agregar a la lista de compras">🛒</button></div>`;
@@ -1360,18 +1455,21 @@ async function searchByName() {
 
 // ---------- Acciones ----------
 
+/** @type {string | null} */
 let editingFoodId = null;
+/** @type {Record<NutrientId, string>} */
 const FOOD_INPUTS = { k: 'foodK', p: 'foodP', c: 'foodC', f: 'foodF', fiber: 'foodFiber', sugar: 'foodSugar' };
 
+/** @param {string | undefined} id */
 function startFoodEdit(id) {
   const food = db.foods.find(f => f.id === id);
   if (!food) return;
   goTab('ajustes');
-  editingFoodId = id;
+  editingFoodId = /** @type {string} */ (id);
   pendingFoodSource = null;
   $('foodName').value = food.name;
   $('foodUnit').value = food.unit;
-  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(food[k]) ? food[k] : ''; });
+  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(food[/** @type {NutrientId} */ (k)]) ? /** @type {any} */ (food[/** @type {NutrientId} */ (k)]) : ''; });
   $('foodState').value = Nutrition.normalizeState(food.state);
   $('foodFormTitle').textContent = `Editar: ${food.name}`;
   $('foodSubmit').textContent = 'Guardar cambios';
@@ -1399,7 +1497,7 @@ function saveFood() {
     fiber: numOrNull($('foodFiber').value), sugar: numOrNull($('foodSugar').value),
     state: Nutrition.normalizeState($('foodState').value)
   };
-  const warning = alertText(Nutrition.foodAlerts({ id: editingFoodId, ...values }));
+  const warning = alertText(Nutrition.foodAlerts({ id: /** @type {string} */ (editingFoodId), ...values }));
   if (warning) toast(warning, 9000);
   const old = editingFoodId && db.foods.find(f => f.id === editingFoodId);
   if (!old) {
@@ -1407,6 +1505,7 @@ function saveFood() {
     resetFoodForm();
     return;
   }
+  /** @param {unknown} a @param {unknown} b */
   const same = (a, b) => (hasValue(a) ? Number(a) : null) === (hasValue(b) ? Number(b) : null);
   const valuesChanged = [...MACROS, ...EXTRAS].some(m => !same(old[m.id], values[m.id]));
   const source = valuesChanged && old.source && !/editado/.test(old.source) ? `${old.source} (editado)` : old.source;
@@ -1422,18 +1521,20 @@ function saveFood() {
   resetFoodForm();
 }
 
+/** @param {string | undefined} id */
 function editEntry(id) {
   const e = db.entries.find(x => x.id === id);
   if (!e) return;
   const input = prompt(`Nueva cantidad (${e.unit}) para ${e.food}`, String(e.amount));
   if (input === null) return;
   const amount = numOrNull(input);
-  if (!(amount > 0)) { alert('Cantidad inválida'); return; }
+  if (!(/** @type {number} */ (amount) > 0)) { alert('Cantidad inválida'); return; }
   // Si el alimento cambió de base (g ↔ unidad) o ya no existe, se escala desde el propio registro.
   const food = db.foods.find(f => f.id === e.foodId);
   change('Registros', { ...e, amount, ...Nutrition.rescaleEntry(e, food, amount) });
 }
 
+/** @param {string | undefined} id */
 function deleteEntry(id) {
   const e = db.entries.find(x => x.id === id);
   if (e && confirm(`¿Eliminar ${e.food} (${e.amount} ${e.unit})?`)) change('Registros', { ...e, deleted: true });
@@ -1478,7 +1579,7 @@ function bindEvents() {
     renderCalendar();
   };
   $('today').onclick = () => selectDate(new Date());
-  $('days').onclick = /** @param {DomEvent<PointerEvent>} e */ e => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(b.dataset.date)); };
+  $('days').onclick = /** @param {DomEvent<PointerEvent>} e */ e => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(/** @type {string} */ (b.dataset.date))); };
   $('food').onchange = () => updateUnit(true);
   $('foodSearch').oninput = renderFoodTable;
   $('tpcaSearch').oninput = renderCatalog;
@@ -1509,12 +1610,12 @@ function bindEvents() {
   $('scanResults').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const cart = e.target.closest('[data-cart]');
     if (cart) {
-      const item = nameResults[cart.dataset.cart];
+      const item = nameResults[/** @type {any} */ (cart.dataset.cart)];
       if (item) { addToShopping(item); cart.textContent = '✓'; }
       return;
     }
     const b = e.target.closest('[data-result]');
-    const r = b && nameResults[b.dataset.result];
+    const r = b && nameResults[/** @type {any} */ (b.dataset.result)];
     if (!r) return;
     closeScan();
     presentFood([r.name, r.brand].filter(Boolean).join(' · '), r.per100 || {}, [r.store], r.ean);
@@ -1540,7 +1641,7 @@ function bindEvents() {
     const del = e.target.closest('[data-del]');
     const add = e.target.closest('[data-add-meal]');
     if (add) {
-      $('meal').value = add.dataset.addMeal;
+      $('meal').value = /** @type {string} */ (add.dataset.addMeal);
       $('add').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       $('food').focus({ preventScroll: true });
     }
@@ -1577,7 +1678,7 @@ function bindEvents() {
     e.preventDefault();
     const food = db.foods.find(f => f.id === $('food').value);
     const amount = numOrNull($('amount').value);
-    if (!food || !(amount > 0)) return;
+    if (!food || !(/** @type {number} */ (amount) > 0)) return;
     change('Registros', {
       id: newId(), date: dateKey(selectedDate), meal: $('meal').value, foodId: food.id, food: food.name,
       amount, unit: food.unit, state: Nutrition.normalizeState(food.state), ...macrosFor(food, amount), notes: '', deleted: false
@@ -1587,7 +1688,7 @@ function bindEvents() {
   $('weightForm').onsubmit = e => {
     e.preventDefault();
     const weight = numOrNull($('weight').value);
-    if (!(weight > 0)) return;
+    if (!(/** @type {number} */ (weight) > 0)) return;
     change('Peso', {
       date: dateKey(selectedDate), weight, waist: numOrNull($('waist').value), bodyFat: numOrNull($('bodyFat').value),
       note: $('weightNote').value.trim(), deleted: false
