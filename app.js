@@ -88,6 +88,7 @@ const DEFAULT_ROUTINE = [
 // ---------- Utilidades ----------
 
 const $ = id => document.getElementById(id);
+const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 const { round1, fmt1, fmtInt } = Nutrition;
 const nowIso = () => new Date().toISOString();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -388,7 +389,7 @@ function bindOnboarding() {
     const i = slides.clientWidth ? Math.round(slides.scrollLeft / slides.clientWidth) : 0;
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
   };
-  dots.forEach((d, j) => { d.onclick = () => slides.scrollTo({ left: j * slides.clientWidth, behavior: 'smooth' }); });
+  dots.forEach((d, j) => { d.onclick = () => slides.scrollTo({ left: j * slides.clientWidth, behavior: scrollBehavior() }); });
   slides.addEventListener('scroll', update, { passive: true });
   update();
 }
@@ -475,7 +476,7 @@ function weekKeys() {
   return DAY_NAMES.map((_, i) => dateKey(addDays(selectedDate, i - dow)));
 }
 
-const sortedWeights = () => [...db.weights].sort((a, b) => a.date.localeCompare(b.date));
+const sortedWeights = () => db.weights.toSorted((a, b) => a.date.localeCompare(b.date));
 
 // ---------- Entrenamiento ----------
 
@@ -626,7 +627,7 @@ function renderWorkout() {
       (notes.tech ? `<details class="tech"><summary>Técnica</summary><p>${esc(notes.tech)}</p></details>` : '') + '</div></section>';
   }).join('');
 
-  const list = [...activeRoutine()].sort((a, b) => sessions().findIndex(x => x.name === a.session) - sessions().findIndex(x => x.name === b.session) || (a.order || 0) - (b.order || 0));
+  const list = activeRoutine().toSorted((a, b) => sessions().findIndex(x => x.name === a.session) - sessions().findIndex(x => x.name === b.session) || (a.order || 0) - (b.order || 0));
   $('routineCount').textContent = `(${list.length} ejercicios)`;
   $('routine').innerHTML = list.map(x => `<tr><td>${esc(x.session)}</td><td>${esc(x.name)}</td><td>${esc(x.muscle)}</td>` +
     `<td>${esc(x.sets)} × ${esc(x.repsMin)}–${esc(x.repsMax)}</td><td>${esc(x.rirTarget)}</td><td>${esc(x.warmup || '—')}</td></tr>`).join('');
@@ -696,7 +697,7 @@ function bindWorkoutEvents() {
   };
   $('exercises').onkeydown = e => {
     const row = e.target.closest('.set[data-ex]');
-    if (e.key === 'Enter' && row && e.target.tagName === 'INPUT') { e.preventDefault(); saveSet(row); }
+    if (e.key === 'Enter' && !e.isComposing && row && e.target.tagName === 'INPUT') { e.preventDefault(); saveSet(row); }
   };
 }
 
@@ -1034,7 +1035,7 @@ const catalogId = code => `tpca-${code.toLowerCase()}`;
 
 function renderCatalog() {
   const query = normalizeText($('tpcaSearch').value.trim());
-  if (!query) { $('tpcaResults').innerHTML = ''; return; }
+  if (!query) { $('tpcaResults').replaceChildren(); return; }
   if (!catalog) { $('tpcaResults').innerHTML = '<p class="muted">Cargando tabla…</p>'; loadCatalog(); return; }
   const words = query.split(/\s+/);
   const matches = catalog.filter(x => words.every(w => x.search.includes(w)))
@@ -1078,6 +1079,8 @@ let pendingFoodSource = null;
 
 let toastTimer;
 function toast(text, ms = 5000) {
+  // Con el escáner (modal) abierto el aviso quedaría detrás e inerte: se muestra dentro del diálogo.
+  if ($('scanDialog').open) { setScanStatus(text); return; }
   let el = $('toast');
   if (!el) {
     el = document.createElement('div');
@@ -1141,7 +1144,7 @@ function closeScan() {
 async function startScan() {
   $('scanCode').value = '';
   $('scanName').value = '';
-  $('scanResults').innerHTML = '';
+  $('scanResults').replaceChildren();
   setScanStatus('');
   $('scanCam').hidden = false;
   $('scanDialog').showModal();
@@ -1177,7 +1180,7 @@ function noCamera(msg) {
 
 function showFoodForm(message) {
   $('foodsPanel').open = true;
-  $('foodForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('foodForm').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   $('foodName').focus({ preventScroll: true });
   toast(message);
 }
@@ -1188,7 +1191,7 @@ async function lookupBarcode(code) {
     $('food').value = mine.id;
     updateUnit(true);
     toast(`✅ Ya lo tienes: ${mine.name}. Quedó elegido en "Registrar alimento".`);
-    $('add').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('add').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     return;
   }
   toast('🔎 Buscando producto…', 10000);
@@ -1285,7 +1288,7 @@ let nameTimer;
 async function searchByName() {
   const q = $('scanName').value.trim();
   const box = $('scanResults');
-  if (q.length < 2) { box.innerHTML = ''; return; }
+  if (q.length < 2) { box.replaceChildren(); return; }
   box.innerHTML = '<div class="scan-skel"></div>'.repeat(3);
   try {
     const res = await fetch(`/api/tienda?q=${encodeURIComponent(q)}`);
@@ -1330,7 +1333,7 @@ function startFoodEdit(id) {
   $('foodFormTitle').textContent = `Editar: ${food.name}`;
   $('foodSubmit').textContent = 'Guardar cambios';
   $('foodCancel').hidden = false;
-  $('foodForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('foodForm').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   $('foodK').focus({ preventScroll: true });
 }
 
@@ -1404,7 +1407,7 @@ function copyPreviousDay() {
 
 function exportCsv() {
   const header = ['fecha', 'comida', 'alimento', 'cantidad', 'unidad', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasas_g', 'fibra_g', 'azucares_g', 'notas'];
-  const rows = [...db.entries].sort((a, b) => a.date.localeCompare(b.date) || MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
+  const rows = db.entries.toSorted((a, b) => a.date.localeCompare(b.date) || MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
     .map(e => [e.date, e.meal, e.food, e.amount, e.unit, e.k, e.p, e.c, e.f, e.fiber, e.sugar, e.notes || '']);
   const csv = '\ufeff' + [header, ...rows].map(r => r.map(x => '"' + String(x ?? '').replaceAll('"', '""') + '"').join(',')).join('\r\n');
   const a = document.createElement('a');
@@ -1439,7 +1442,7 @@ function bindEvents() {
   $('tpcaSearch').onfocus = loadCatalog;
   $('openCatalog').onclick = () => {
     $('foodsPanel').open = true;
-    $('tpcaSearch').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('tpcaSearch').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     $('tpcaSearch').focus({ preventScroll: true });
   };
   $('openScan').onclick = startScan;
@@ -1494,7 +1497,7 @@ function bindEvents() {
     const add = e.target.closest('[data-add-meal]');
     if (add) {
       $('meal').value = add.dataset.addMeal;
-      $('add').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('add').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       $('food').focus({ preventScroll: true });
     }
     if (edit) editEntry(edit.dataset.edit);
