@@ -141,7 +141,7 @@
     <details class="panel collapsible">
       <summary><h2>📋 Rutina <small class="muted" id="routineCount"></small></h2></summary>
       <p class="muted">Para cambiar ejercicios, series o reps edita la hoja <b>Rutina</b> en Google Sheets y pulsa Sincronizar. Pon <b>Activo</b> en FALSE para quitar un ejercicio.</p>
-      <div class="scroll">
+      <div class="scroll stack" role="region" aria-label="Rutina" tabindex="0">
         <table>
           <thead><tr><th>Sesión</th><th>Ejercicio</th><th>Músculo</th><th>Series × reps</th><th>RIR</th><th>Aproximación</th></tr></thead>
           <tbody id="routine"></tbody>
@@ -223,7 +223,7 @@
 
   <section class="panel">
     <h2>📅 Resumen de la semana seleccionada</h2>
-    <div class="scroll">
+    <div class="scroll" role="region" aria-label="Resumen semanal" tabindex="0">
       <table>
         <thead><tr><th>Día</th><th>Calorías</th><th>Proteína</th><th>Carbohidratos</th><th>Grasas</th></tr></thead>
         <tbody id="weekly"></tbody>
@@ -240,7 +240,7 @@
       <div><label for="weightNote">Nota</label><input id="weightNote" maxlength="200" placeholder="Opcional · ej. en ayunas"></div>
       <button type="submit">Guardar</button>
     </form>
-    <div class="scroll">
+    <div class="scroll stack" role="region" aria-label="Historial de peso" tabindex="0">
       <table>
         <thead><tr><th>Fecha</th><th>Peso</th><th>Cambio</th><th>Cintura</th><th>Grasa</th><th>Nota</th><th></th></tr></thead>
         <tbody id="weights"></tbody>
@@ -267,7 +267,7 @@
   <details class="panel collapsible" id="foodsPanel">
     <summary><h2>🥗 Alimentos <small class="muted" id="foodCount"></small></h2></summary>
     <div><label for="foodSearch">Buscar alimento</label><input id="foodSearch" type="search" placeholder="Ej. pollo, avena…" autocomplete="off"></div>
-    <div class="scroll">
+    <div class="scroll stack" role="region" aria-label="Alimentos" tabindex="0">
       <table>
         <thead><tr><th>Alimento</th><th>Base</th><th>Kcal</th><th>Proteína</th><th>Carbohidratos</th><th>Grasas</th><th>Fibra</th><th>Azúcares</th><th></th></tr></thead>
         <tbody id="foods"></tbody>

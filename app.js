@@ -89,6 +89,11 @@ const DEFAULT_ROUTINE = [
 
 const $ = id => document.getElementById(id);
 const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+// Copia el texto de cada <th> a data-label para que las tablas apiladas (móvil) muestren su etiqueta.
+const labelCells = tbody => {
+  const heads = [...tbody.closest('table').tHead.rows[0].cells].map(c => c.textContent);
+  for (const row of tbody.rows) [...row.cells].forEach((c, i) => { if (c.colSpan === 1) c.dataset.label = heads[i]; });
+};
 const { round1, fmt1, fmtInt } = Nutrition;
 const nowIso = () => new Date().toISOString();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -641,6 +646,7 @@ function renderWorkout() {
   $('routineCount').textContent = `(${list.length} ejercicios)`;
   $('routine').innerHTML = list.map(x => `<tr><td>${esc(x.session)}</td><td>${esc(x.name)}</td><td>${esc(x.muscle)}</td>` +
     `<td>${esc(x.sets)} × ${esc(x.repsMin)}–${esc(x.repsMax)}</td><td>${esc(x.rirTarget)}</td><td>${esc(x.warmup || '—')}</td></tr>`).join('');
+  labelCells($('routine'));
 }
 
 function saveSet(row) {
@@ -949,6 +955,7 @@ function renderWeek() {
   rows.push(`<tr class="foot"><td><b>Total</b></td>${MACROS.map(m => `<td><b>${cell(sum, m)}</b></td>`).join('')}</tr>`);
   rows.push(`<tr class="foot"><td><b>Promedio</b> <small class="muted">${logged} días con registros</small></td>${MACROS.map(m => `<td><b>${cell(avg, m)}</b></td>`).join('')}</tr>`);
   $('weekly').innerHTML = rows.join('');
+  labelCells($('weekly'));
 }
 
 function renderWeights() {
@@ -963,6 +970,7 @@ function renderWeights() {
       `<td>${w.bodyFat ? round1(w.bodyFat) + ' %' : '—'}</td><td>${esc(w.note)}</td>` +
       `<td><button class="danger" data-del-weight="${esc(w.date)}" aria-label="Eliminar peso del ${esc(w.date)}">×</button></td></tr>`;
   }).join('') : '<tr><td colspan="7" class="muted">Sin registros de peso</td></tr>';
+  labelCells($('weights'));
 }
 
 const normalizeText = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -984,6 +992,7 @@ function renderFoodTable() {
     `<td><div class="actions"><button class="secondary" data-edit-food="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">✎</button>` +
     `<button class="danger" data-hide-food="${esc(f.id)}" aria-label="Eliminar ${esc(f.name)}">🗑</button></div></td></tr>`).join('')
     : '<tr><td colspan="9" class="muted">Ningún alimento coincide con la búsqueda</td></tr>';
+  labelCells($('foods'));
 
   const deleted = db.foods.filter(f => f.active === false).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   $('deletedFoodsBox').hidden = !deleted.length;
