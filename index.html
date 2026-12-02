@@ -100,16 +100,13 @@
       <div class="muted" id="subtitle"></div>
     </div>
     <div class="row">
-      <button class="secondary install-btn" data-install hidden>📲 Instalar</button>
-      <button class="secondary" id="export">Exportar CSV</button>
       <button class="secondary" id="sync">Sincronizar</button>
     </div>
   </header>
   <p class="status" id="status" role="status"></p>
-  <div class="streaks" id="streaks"></div>
   <div class="tip" data-tip="calendar" hidden><span>📅 Toca un día del calendario para ver o registrar lo de esa fecha. Empiezas en hoy.</span><button class="link-btn" data-tip-close>Entendido</button></div>
 
-  <section class="panel">
+  <section class="panel" id="calendarPanel">
     <div class="calendar-head">
       <button class="secondary" id="prevMonth" aria-label="Mes anterior">‹</button>
       <h2 id="monthTitle"></h2>
@@ -126,8 +123,10 @@
   </section>
 
   <nav class="tabs" role="tablist" aria-label="Secciones">
-    <button role="tab" id="tab-btn-nutricion" data-tab="nutricion" aria-controls="tab-nutricion">🍽️ Nutrición</button>
-    <button role="tab" id="tab-btn-entreno" data-tab="entreno" aria-controls="tab-entreno">🏋️ Entreno</button>
+    <button type="button" role="tab" id="tab-btn-hoy" data-tab="hoy" aria-selected="true"><span aria-hidden="true">🍽️</span>Hoy</button>
+    <button type="button" role="tab" id="tab-btn-entreno" data-tab="entreno" aria-selected="false" tabindex="-1"><span aria-hidden="true">🏋️</span>Entreno</button>
+    <button type="button" role="tab" id="tab-btn-progreso" data-tab="progreso" aria-selected="false" tabindex="-1"><span aria-hidden="true">📈</span>Progreso</button>
+    <button type="button" role="tab" id="tab-btn-ajustes" data-tab="ajustes" aria-selected="false" tabindex="-1"><span aria-hidden="true">⚙️</span>Ajustes</button>
   </nav>
 
   <div class="tabpanel" id="tab-entreno" role="tabpanel" aria-labelledby="tab-btn-entreno" hidden>
@@ -151,7 +150,7 @@
     </details>
   </div>
 
-  <div class="tabpanel" id="tab-nutricion" role="tabpanel" aria-labelledby="tab-btn-nutricion">
+  <div class="tabpanel" id="tab-hoy" role="tabpanel" aria-labelledby="tab-btn-hoy">
   <div class="tip" data-tip="nutrition" hidden><span>🍽️ Elige comida, alimento y cantidad y toca <b>Agregar</b>. Las barras de arriba muestran cuánto te falta para tus metas.</span><button class="link-btn" data-tip-close>Entendido</button></div>
   <div class="mini-status" id="miniStatus" hidden></div>
   <div class="metrics" id="metrics"></div>
@@ -207,6 +206,21 @@
     <div class="meals" id="meals"></div>
   </section>
 
+  <details class="panel collapsible" id="shopPanel">
+    <summary><h2>🛒 Lista de compras <small class="muted" id="shopCount"></small></h2></summary>
+    <p class="muted" id="shopEmpty">Busca un producto y toca 🛒 para agregarlo con su precio y tienda.</p>
+    <div class="shop-list" id="shopList"></div>
+    <div class="row shop-foot" id="shopFoot" hidden>
+      <b id="shopTotal"></b>
+      <button type="button" class="secondary" id="shopClear">Quitar comprados</button>
+    </div>
+  </details>
+
+  </div>
+
+  <div class="tabpanel" id="tab-progreso" role="tabpanel" aria-labelledby="tab-btn-progreso" hidden>
+  <div class="streaks" id="streaks"></div>
+
   <section class="panel">
     <h2>📅 Resumen de la semana seleccionada</h2>
     <div class="scroll">
@@ -217,14 +231,37 @@
     </div>
   </section>
 
-  <details class="panel collapsible" id="shopPanel">
-    <summary><h2>🛒 Lista de compras <small class="muted" id="shopCount"></small></h2></summary>
-    <p class="muted" id="shopEmpty">Busca un producto y toca 🛒 para agregarlo con su precio y tienda.</p>
-    <div class="shop-list" id="shopList"></div>
-    <div class="row shop-foot" id="shopFoot" hidden>
-      <b id="shopTotal"></b>
-      <button type="button" class="secondary" id="shopClear">Quitar comprados</button>
+  <section class="panel">
+    <div class="row"><h2>⚖️ Peso y medidas</h2><span class="status" id="weightLabel"></span></div>
+    <form class="form auto" id="weightForm">
+      <div><label for="weight">Peso (kg)</label><input id="weight" type="number" step="0.1" min="20" max="400" required></div>
+      <div><label for="waist">Cintura (cm)</label><input id="waist" type="number" step="0.1" min="0" max="300" placeholder="Opcional · a la altura del ombligo"></div>
+      <div><label for="bodyFat">Grasa corporal (%)</label><input id="bodyFat" type="number" step="0.1" min="0" max="80" placeholder="Opcional"></div>
+      <div><label for="weightNote">Nota</label><input id="weightNote" maxlength="200" placeholder="Opcional · ej. en ayunas"></div>
+      <button type="submit">Guardar</button>
+    </form>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Fecha</th><th>Peso</th><th>Cambio</th><th>Cintura</th><th>Grasa</th><th>Nota</th><th></th></tr></thead>
+        <tbody id="weights"></tbody>
+      </table>
     </div>
+  </section>
+  </div>
+
+  <div class="tabpanel" id="tab-ajustes" role="tabpanel" aria-labelledby="tab-btn-ajustes" hidden>
+  <details class="panel collapsible">
+    <summary><h2>🎯 Metas <small class="muted" id="goalsSummary"></small></h2></summary>
+    <form class="form auto" id="goalsForm">
+      <div><label for="cfg-meta_kcal">Calorías (kcal)</label><input id="cfg-meta_kcal" type="number" min="0" step="1" required></div>
+      <div><label for="cfg-meta_proteina">Proteína (g)</label><input id="cfg-meta_proteina" type="number" min="0" step="1" required></div>
+      <div><label for="cfg-meta_carbohidratos">Carbohidratos (g)</label><input id="cfg-meta_carbohidratos" type="number" min="0" step="1" required></div>
+      <div><label for="cfg-meta_grasas">Grasas (g)</label><input id="cfg-meta_grasas" type="number" min="0" step="1" required></div>
+      <div><label for="cfg-altura_m">Altura (m)</label><input id="cfg-altura_m" type="number" min="1" max="2.5" step="0.01" required></div>
+      <div><label for="cfg-peso_inicial_kg">Peso inicial (kg)</label><input id="cfg-peso_inicial_kg" type="number" min="20" max="400" step="0.1" required></div>
+      <div><label for="cfg-meta_sesiones_semana">Sesiones por semana (racha)</label><input id="cfg-meta_sesiones_semana" type="number" min="1" max="7" step="1" required></div>
+      <button type="submit">Guardar metas</button>
+    </form>
   </details>
 
   <details class="panel collapsible" id="foodsPanel">
@@ -264,39 +301,6 @@
     </form>
   </details>
 
-  <details class="panel collapsible">
-    <summary><h2>🎯 Metas <small class="muted" id="goalsSummary"></small></h2></summary>
-    <form class="form auto" id="goalsForm">
-      <div><label for="cfg-meta_kcal">Calorías (kcal)</label><input id="cfg-meta_kcal" type="number" min="0" step="1" required></div>
-      <div><label for="cfg-meta_proteina">Proteína (g)</label><input id="cfg-meta_proteina" type="number" min="0" step="1" required></div>
-      <div><label for="cfg-meta_carbohidratos">Carbohidratos (g)</label><input id="cfg-meta_carbohidratos" type="number" min="0" step="1" required></div>
-      <div><label for="cfg-meta_grasas">Grasas (g)</label><input id="cfg-meta_grasas" type="number" min="0" step="1" required></div>
-      <div><label for="cfg-altura_m">Altura (m)</label><input id="cfg-altura_m" type="number" min="1" max="2.5" step="0.01" required></div>
-      <div><label for="cfg-peso_inicial_kg">Peso inicial (kg)</label><input id="cfg-peso_inicial_kg" type="number" min="20" max="400" step="0.1" required></div>
-      <div><label for="cfg-meta_sesiones_semana">Sesiones por semana (racha)</label><input id="cfg-meta_sesiones_semana" type="number" min="1" max="7" step="1" required></div>
-      <button type="submit">Guardar metas</button>
-    </form>
-  </details>
-
-  </div>
-
-  <section class="panel">
-    <div class="row"><h2>⚖️ Peso y medidas</h2><span class="status" id="weightLabel"></span></div>
-    <form class="form auto" id="weightForm">
-      <div><label for="weight">Peso (kg)</label><input id="weight" type="number" step="0.1" min="20" max="400" required></div>
-      <div><label for="waist">Cintura (cm)</label><input id="waist" type="number" step="0.1" min="0" max="300" placeholder="Opcional · a la altura del ombligo"></div>
-      <div><label for="bodyFat">Grasa corporal (%)</label><input id="bodyFat" type="number" step="0.1" min="0" max="80" placeholder="Opcional"></div>
-      <div><label for="weightNote">Nota</label><input id="weightNote" maxlength="200" placeholder="Opcional · ej. en ayunas"></div>
-      <button type="submit">Guardar</button>
-    </form>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Fecha</th><th>Peso</th><th>Cambio</th><th>Cintura</th><th>Grasa</th><th>Nota</th><th></th></tr></thead>
-        <tbody id="weights"></tbody>
-      </table>
-    </div>
-  </section>
-
   <details class="panel collapsible" id="connPanel">
     <summary><h2>☁️ Cuenta de Google <small class="muted" id="connSummary"></small></h2></summary>
     <div id="signedOut">
@@ -315,6 +319,15 @@
     <p class="status" id="connStatus" role="status"></p>
     <p class="hint">Sin sesión, la app funciona en modo local y guarda los datos solo en este navegador.</p>
   </details>
+
+  <section class="panel">
+    <h2>📲 App</h2>
+    <div class="row" style="justify-content:flex-start">
+      <button class="secondary install-btn" data-install hidden>📲 Instalar app</button>
+      <button class="secondary" id="export">Exportar CSV</button>
+    </div>
+  </section>
+  </div>
 </div>
 <dialog class="sheet" id="installHelp" aria-labelledby="installTitle">
   <h2 id="installTitle">📲 Instalar FitTracker</h2>

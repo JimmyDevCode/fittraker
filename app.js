@@ -481,8 +481,9 @@ const sortedWeights = () => db.weights.toSorted((a, b) => a.date.localeCompare(b
 // ---------- Entrenamiento ----------
 
 const TAB_KEY = 'fittracker-tab';
+const TABS = ['hoy', 'entreno', 'progreso', 'ajustes'];
 const WEIGHT_STEP = 2.5;
-let activeTab = localStorage.getItem(TAB_KEY) === 'entreno' ? 'entreno' : 'nutricion';
+let activeTab = TABS.includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'hoy';
 const sessionPick = {}; // sesión elegida a mano por fecha (si aún no hay series)
 const drafts = {};      // valores escritos y aún no guardados, para no perderlos al re-renderizar
 const extraSets = {};   // filas extra añadidas con "+ Serie"
@@ -566,10 +567,19 @@ function renderTabs() {
   document.querySelectorAll('[data-tab]').forEach(b => {
     const on = b.dataset.tab === activeTab;
     b.setAttribute('aria-selected', String(on));
-    b.classList.toggle('active', on);
+    b.tabIndex = on ? 0 : -1;
   });
-  $('tab-nutricion').hidden = activeTab !== 'nutricion';
-  $('tab-entreno').hidden = activeTab !== 'entreno';
+  TABS.forEach(t => { $('tab-' + t).hidden = t !== activeTab; });
+  $('calendarPanel').hidden = activeTab === 'ajustes';
+  $('app').dataset.tab = activeTab;
+}
+
+function goTab(tab) {
+  if (tab === activeTab) return;
+  activeTab = tab;
+  localStorage.setItem(TAB_KEY, tab);
+  render();
+  window.scrollTo(0, 0);
 }
 
 function renderWorkout() {
@@ -664,12 +674,22 @@ function deleteSet(row) {
 }
 
 function bindWorkoutEvents() {
-  document.querySelectorAll('[data-tab]').forEach(b => {
-    b.onclick = () => {
-      activeTab = b.dataset.tab;
-      localStorage.setItem(TAB_KEY, activeTab);
-      render();
-    };
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  tabs.forEach(b => { b.onclick = () => goTab(b.dataset.tab); });
+  // Patrón de pestañas: las flechas mueven el foco y Enter/Espacio (click nativo) selecciona.
+  document.querySelector('[role="tablist"]').onkeydown = e => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    tabs.forEach(t => { t.tabIndex = -1; });
+    const target = tabs[(next + tabs.length) % tabs.length];
+    target.tabIndex = 0;
+    target.focus();
+  };
+  document.querySelector('[role="tablist"]').addEventListener('focusout', e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) renderTabs();
   });
   $('sessions').onclick = e => {
     const b = e.target.closest('[data-session]');
@@ -769,7 +789,7 @@ function renderHeader() {
   const initial = Number(db.config.peso_inicial_kg) || DEFAULT_CONFIG.peso_inicial_kg;
   const last = weights[weights.length - 1];
   if (!last) {
-    $('subtitle').textContent = `Peso inicial: ${round1(initial)} kg · registra tu primer peso en ⚖️ Peso y medidas`;
+    $('subtitle').textContent = `Peso inicial: ${round1(initial)} kg · registra tu primer peso en 📈 Progreso`;
     return;
   }
   const diff = round1(last.weight - initial);
@@ -790,8 +810,14 @@ function renderCalendar() {
   const kcalByDate = {};
   db.entries.forEach(e => { kcalByDate[e.date] = (kcalByDate[e.date] || 0) + (Number(e.k) || 0); });
   const training = activeTab === 'entreno';
+  const weightByDate = activeTab === 'progreso' ? Object.fromEntries(db.weights.map(w => [w.date, w.weight])) : null;
   const dayButton = d => {
     const k = dateKey(d);
+    if (weightByDate) {
+      const w = weightByDate[k];
+      const cls = ['day', k === selected && 'active', k === today && 'today', w && 'has-data'].filter(Boolean).join(' ');
+      return `<button class="${cls}" data-date="${k}"><span>${d.getDate()}</span><small>${w ? round1(w) + '<span class="unit"> kg</span>' : '—'}</small></button>`;
+    }
     if (training) {
       const session = loggedSession(k);
       const cls = ['day', k === selected && 'active', k === today && 'today', session && 'has-data'].filter(Boolean).join(' ');
@@ -1179,6 +1205,7 @@ function noCamera(msg) {
 }
 
 function showFoodForm(message) {
+  goTab('ajustes');
   $('foodsPanel').open = true;
   $('foodForm').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   $('foodName').focus({ preventScroll: true });
@@ -1324,6 +1351,7 @@ const FOOD_INPUTS = { k: 'foodK', p: 'foodP', c: 'foodC', f: 'foodF', fiber: 'fo
 function startFoodEdit(id) {
   const food = db.foods.find(f => f.id === id);
   if (!food) return;
+  goTab('ajustes');
   editingFoodId = id;
   pendingFoodSource = null;
   $('foodName').value = food.name;
@@ -1441,6 +1469,7 @@ function bindEvents() {
   $('tpcaSearch').oninput = renderCatalog;
   $('tpcaSearch').onfocus = loadCatalog;
   $('openCatalog').onclick = () => {
+    goTab('ajustes');
     $('foodsPanel').open = true;
     $('tpcaSearch').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     $('tpcaSearch').focus({ preventScroll: true });
