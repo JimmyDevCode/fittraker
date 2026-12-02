@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "node --test test/nutrition.test.js"
+    "test": "node --test test/nutrition.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.0"

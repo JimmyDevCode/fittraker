@@ -4,7 +4,27 @@ Web estática para registrar comidas, entrenamientos, peso y medidas en una reco
 
 Cada persona inicia sesión con su cuenta de Google y sus datos se guardan en una hoja **FitTracker** de **su propio Google Drive**. No hay servidor: la web habla directamente con las APIs de Google.
 
-Archivos: `index.html` (estructura), `styles.css` (estilos), `app.js` (lógica e interfaz), `nutrition.js` (cálculos nutricionales puros), `sheets.js` (login y acceso a Google Sheets/Drive), `config.js` (Client ID de Google), `manifest.webmanifest` + `sw.js` + `icons/` (PWA), `types.d.ts` (tipos del modelo de datos), `test/` (pruebas).
+Archivos: `index.html` (estructura), `styles.css` (estilos), `config.js` (Client ID de Google), `manifest.webmanifest` + `sw.js` + `icons/` (PWA), `types.d.ts` (tipos del modelo de datos), `test/` (pruebas).
+
+El JavaScript está en `js/` como módulos ES nativos (sin build; `index.html` carga `js/main.js`):
+
+| Módulo | Contenido |
+| --- | --- |
+| `main.js` | Arranque de la app |
+| `data.js` | Constantes, metas y datos iniciales (alimentos, rutina) |
+| `utils.js` | Utilidades de DOM, fechas y texto |
+| `store.js` | Copia local, cola de cambios y sincronización con Google |
+| `shell.js` | Pantalla de inicio, tips, instalación y cuenta |
+| `training.js` | Dominio, pestañas y entrenamiento |
+| `render.js` | Dashboard, calendario, comidas, peso y formularios |
+| `catalog.js` | Tabla Peruana de Composición de Alimentos |
+| `scanner.js` | Código de barras y avisos (toast) |
+| `shopping.js` | Lista de compras y búsqueda por nombre |
+| `actions.js` | Eventos de la interfaz |
+| `nutrition.js` | Cálculos nutricionales puros |
+| `sheets.js` | Login y acceso a Google Sheets/Drive |
+
+Si agregas un módulo, súmalo también a `SHELL` en `sw.js` para que funcione sin conexión.
 
 Pruebas unitarias (Node 18+, sin dependencias):
 

@@ -99,14 +99,12 @@ type NoHandlers<T> = Omit<T, keyof AppEventHandlers>;
 // Eventos delegados: el target siempre es un elemento de la app.
 type DomEvent<E extends Event = Event> = E & { target: AppElement; currentTarget: AppElement };
 
-declare const Nutrition: typeof import('./nutrition.js');
 declare const google: any;
 declare const ZXing: any;
 declare const BarcodeDetector: any;
 
 interface Window {
   FITTRACKER_CONFIG: { googleClientId: string; [key: string]: unknown };
-  Nutrition: typeof Nutrition;
   google?: any;
   ZXing?: any;
   BarcodeDetector?: any;

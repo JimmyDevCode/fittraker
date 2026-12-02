@@ -1,9 +1,7 @@
-'use strict';
-
 // Acceso a Google Sheets desde el navegador con la cuenta de Google del usuario.
 // Usa el permiso drive.file: la app solo ve las hojas que ella misma creó.
 
-const GSheets = (() => {
+export const GSheets = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
   const DRIVE = 'https://www.googleapis.com/drive/v3';

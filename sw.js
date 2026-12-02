@@ -1,7 +1,7 @@
 // Primero la red (siempre la última versión tras un deploy) y, sin conexión, la copia guardada.
 // Las llamadas a Google no pasan por aquí: los datos pendientes ya se guardan en localStorage.
-const CACHE = 'fittracker-shell-v24';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'sheets.js', 'nutrition.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'data/tabla-peruana.json'];
+const CACHE = 'fittracker-shell-v25';
+const SHELL = ['./', 'index.html', 'styles.css', 'js/actions.js', 'js/catalog.js', 'js/data.js', 'js/main.js', 'js/nutrition.js', 'js/render.js', 'js/scanner.js', 'js/sheets.js', 'js/shell.js', 'js/shopping.js', 'js/store.js', 'js/training.js', 'js/utils.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'data/tabla-peruana.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

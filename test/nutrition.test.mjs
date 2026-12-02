@@ -1,9 +1,7 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const N = require('../nutrition.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as N from '../js/nutrition.js';
 
 // Valores por 100 g tal como están en las fuentes.
 const TALLARIN = { id: 'tpca-a23', name: 'Fideo tallarín sancochado fortiticado con hierro', unit: 'g', k: 90, p: 3.1, c: 21.3, f: 0, fiber: 1.8, sugar: null, source: 'Tabla Peruana INS · A23' };
@@ -192,7 +190,7 @@ test('foodAlerts: F88 se marca para revisar y las lentejas informan su fuente', 
 });
 
 test('Tabla Peruana: todos los registros se evalúan sin errores y los faltantes no son 0', () => {
-  const data = require(path.join(__dirname, '..', 'data', 'tabla-peruana.json'));
+  const data = JSON.parse(readFileSync(new URL('../data/tabla-peruana.json', import.meta.url), 'utf8'));
   const counts = {};
   data.foods.forEach(([code, , , k, p, c, f, fiber]) => {
     const r = N.energyCheck({ k, p, c, f, fiber });

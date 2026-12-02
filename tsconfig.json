@@ -6,9 +6,11 @@
     "strict": true,
     "noEmit": true,
     "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": [],
     "skipLibCheck": true
   },
-  "files": ["types.d.ts", "config.js", "sheets.js", "nutrition.js", "app.js"]
+  "include": ["types.d.ts", "config.js", "js/**/*.js"]
 }
