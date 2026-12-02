@@ -4,12 +4,19 @@ Web estática para registrar comidas, entrenamientos, peso y medidas en una reco
 
 Cada persona inicia sesión con su cuenta de Google y sus datos se guardan en una hoja **FitTracker** de **su propio Google Drive**. No hay servidor: la web habla directamente con las APIs de Google.
 
-Archivos: `index.html` (estructura), `styles.css` (estilos), `app.js` (lógica e interfaz), `nutrition.js` (cálculos nutricionales puros), `sheets.js` (login y acceso a Google Sheets/Drive), `config.js` (Client ID de Google), `manifest.webmanifest` + `sw.js` + `icons/` (PWA), `test/` (pruebas).
+Archivos: `index.html` (estructura), `styles.css` (estilos), `app.js` (lógica e interfaz), `nutrition.js` (cálculos nutricionales puros), `sheets.js` (login y acceso a Google Sheets/Drive), `config.js` (Client ID de Google), `manifest.webmanifest` + `sw.js` + `icons/` (PWA), `types.d.ts` (tipos del modelo de datos), `test/` (pruebas).
 
 Pruebas unitarias (Node 18+, sin dependencias):
 
 ```bash
 node --test
+```
+
+Chequeo de tipos (opcional, solo desarrollo): el código sigue siendo JS sin build; TypeScript lo verifica con `checkJs` y los tipos de `types.d.ts`.
+
+```bash
+npm install
+npm run typecheck
 ```
 
 ## Configurar Google (una sola vez, gratis)

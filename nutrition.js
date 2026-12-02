@@ -10,7 +10,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.Nutrition = api;
+  else /** @type {any} */ (root).Nutrition = api;
 })(typeof self !== 'undefined' ? self : this, () => {
   const MACRO_IDS = ['k', 'p', 'c', 'f'];
   const EXTRA_IDS = ['fiber', 'sugar'];

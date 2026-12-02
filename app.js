@@ -87,7 +87,8 @@ const DEFAULT_ROUTINE = [
 
 // ---------- Utilidades ----------
 
-const $ = id => document.getElementById(id);
+/** @type {(id: string) => AppElement} */
+const $ = id => /** @type {AppElement} */ (document.getElementById(id));
 const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 // Copia el texto de cada <th> a data-label para que las tablas apiladas (móvil) muestren su etiqueta.
 const labelCells = tbody => {
@@ -122,7 +123,12 @@ function slug(s) {
 // varias personas pueden usar el mismo navegador sin mezclar datos. Sin sesión
 // iniciada se usa la copia anónima (fittracker-v2).
 
-let db, pending, account;
+/** @type {Db} */
+let db;
+/** @type {Record<string, Record<string, any>>} */
+let pending;
+/** @type {Account | null} */
+let account;
 let selectedDate = new Date();
 selectedDate.setHours(12, 0, 0, 0);
 let viewMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1, 12);
@@ -389,7 +395,7 @@ function showView() {
 
 function bindOnboarding() {
   const slides = $('slides');
-  const dots = [...$('dots').children];
+  const dots = /** @type {AppElement[]} */ ([...$('dots').children]);
   const update = () => {
     const i = slides.clientWidth ? Math.round(slides.scrollLeft / slides.clientWidth) : 0;
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
@@ -683,8 +689,8 @@ function bindWorkoutEvents() {
   const tabs = [...document.querySelectorAll('[data-tab]')];
   tabs.forEach(b => { b.onclick = () => goTab(b.dataset.tab); });
   // Patrón de pestañas: las flechas mueven el foco y Enter/Espacio (click nativo) selecciona.
-  document.querySelector('[role="tablist"]').onkeydown = e => {
-    const i = tabs.indexOf(document.activeElement);
+  document.querySelector('[role="tablist"]').onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
+    const i = tabs.indexOf(/** @type {AppElement} */ (document.activeElement));
     if (i < 0) return;
     const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
     if (next === undefined) return;
@@ -694,17 +700,17 @@ function bindWorkoutEvents() {
     target.tabIndex = 0;
     target.focus();
   };
-  document.querySelector('[role="tablist"]').addEventListener('focusout', e => {
-    if (!e.currentTarget.contains(e.relatedTarget)) renderTabs();
+  document.querySelector('[role="tablist"]').addEventListener('focusout', /** @param {DomEvent<FocusEvent>} e */ e => {
+    if (!e.currentTarget.contains(/** @type {Node | null} */ (e.relatedTarget))) renderTabs();
   });
-  $('sessions').onclick = e => {
+  $('sessions').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const b = e.target.closest('[data-session]');
     if (!b) return;
     const key = dateKey(selectedDate);
     sessionPick[key] = b.dataset.session;
     renderWorkout();
   };
-  $('exercises').onclick = e => {
+  $('exercises').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const row = e.target.closest('.set[data-ex]');
     if (e.target.closest('[data-save-set]') && row) saveSet(row);
     if (e.target.closest('[data-del-set]') && row) deleteSet(row);
@@ -715,13 +721,13 @@ function bindWorkoutEvents() {
       renderWorkout();
     }
   };
-  $('exercises').oninput = e => {
+  $('exercises').oninput = /** @param {DomEvent<InputEvent>} e */ e => {
     const row = e.target.closest('.set[data-ex]');
     if (!row || !e.target.dataset.f) return;
     const k = setKey(dateKey(selectedDate), row.dataset.ex, row.dataset.n);
     drafts[k] = { ...(drafts[k] || {}), [e.target.dataset.f]: e.target.value };
   };
-  $('exercises').onkeydown = e => {
+  $('exercises').onkeydown = /** @param {DomEvent<KeyboardEvent>} e */ e => {
     const row = e.target.closest('.set[data-ex]');
     if (e.key === 'Enter' && !e.isComposing && row && e.target.tagName === 'INPUT') { e.preventDefault(); saveSet(row); }
   };
@@ -799,7 +805,7 @@ function renderHeader() {
     return;
   }
   const diff = round1(last.weight - initial);
-  const days = Math.round((parseKey(dateKey(new Date())) - parseKey(last.date)) / 86400000);
+  const days = Math.round((parseKey(dateKey(new Date())).getTime() - parseKey(last.date).getTime()) / 86400000);
   const when = days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
   const parts = [
     `Peso actual: ${round1(last.weight)} kg`,
@@ -939,7 +945,7 @@ function renderMeals() {
 
 // Recuerda qué comidas están plegadas para que no se reabran al re-renderizar.
 const closedMeals = new Set();
-$('meals').addEventListener('toggle', e => {
+$('meals').addEventListener('toggle', /** @param {DomEvent} e */ e => {
   const meal = e.target.dataset.meal;
   if (meal) e.target.open ? closedMeals.delete(meal) : closedMeals.add(meal);
 }, true);
@@ -1017,7 +1023,7 @@ function updateUnit(resetAmount) {
   if (!food) return;
   const changed = $('unit').value !== food.unit;
   $('unit').value = food.unit;
-  if (resetAmount || changed) $('amount').value = food.unit === 'unidad' ? 3 : 100;
+  if (resetAmount || changed) $('amount').value = food.unit === 'unidad' ? '3' : '100';
   const note = [Nutrition.stateNote(food), alertText(Nutrition.foodAlerts(food))].filter(Boolean).join(' ');
   $('foodHint').textContent = note;
   $('foodHint').hidden = !note;
@@ -1030,9 +1036,9 @@ function fillForms() {
 
 function fillWeightForm() {
   const w = db.weights.find(x => x.date === dateKey(selectedDate));
-  $('weight').value = w?.weight ?? '';
-  $('waist').value = w?.waist ?? '';
-  $('bodyFat').value = w?.bodyFat ?? '';
+  $('weight').value = String(w?.weight ?? '');
+  $('waist').value = String(w?.waist ?? '');
+  $('bodyFat').value = String(w?.bodyFat ?? '');
   $('weightNote').value = w?.note ?? '';
   $('weightForm').querySelector('button').textContent = w ? 'Actualizar' : 'Guardar';
 }
@@ -1051,7 +1057,7 @@ let catalogLoading = null;
 
 function loadCatalog() {
   catalogLoading ||= fetch('data/tabla-peruana.json')
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then(data => {
       catalog = data.foods.map(([code, name, group, k, p, c, f, fiber]) => ({
         code, id: catalogId(code), name, group: data.groups[group], k, p, c, f, fiber, unit: 'g',
@@ -1118,7 +1124,7 @@ function toast(text, ms = 5000) {
   if ($('scanDialog').open) { setScanStatus(text); return; }
   let el = $('toast');
   if (!el) {
-    el = document.createElement('div');
+    el = /** @type {AppElement} */ (document.createElement('div'));
     el.id = 'toast';
     el.className = 'toast';
     el.setAttribute('role', 'status');
@@ -1280,7 +1286,7 @@ function presentFood(name, values, sources, code) {
   pendingFoodSource = `${sources.join(' + ')}${code ? ` · EAN ${code}` : ''}`;
   $('foodName').value = name;
   $('foodUnit').value = 'g';
-  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(values[k]) ? round1(values[k]) : ''; });
+  Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(values[k]) ? String(round1(values[k])) : ''; });
   const missing = ['k', 'p', 'c', 'f'].filter(k => !hasValue(values[k])).length;
   showFoodForm(missing
     ? `⚠️ Encontrado en ${sources.join(' y ')}, pero faltan datos. Completa los macros desde la etiqueta (por 100 g).`
@@ -1334,7 +1340,7 @@ async function searchByName() {
     box.innerHTML = '<p class="muted scan-state">📡 No pude buscar (sin internet o servicio caído). Toca Buscar para reintentar.</p>';
     return;
   }
-  nameResults.sort((a, b) => hasValue(b.per100?.k) - hasValue(a.per100?.k));
+  nameResults.sort((a, b) => Number(hasValue(b.per100?.k)) - Number(hasValue(a.per100?.k)));
   box.innerHTML = nameResults.length
     ? nameResults.map((r, i) => {
         const p = r.per100 || {};
@@ -1419,7 +1425,7 @@ function saveFood() {
 function editEntry(id) {
   const e = db.entries.find(x => x.id === id);
   if (!e) return;
-  const input = prompt(`Nueva cantidad (${e.unit}) para ${e.food}`, e.amount);
+  const input = prompt(`Nueva cantidad (${e.unit}) para ${e.food}`, String(e.amount));
   if (input === null) return;
   const amount = numOrNull(input);
   if (!(amount > 0)) { alert('Cantidad inválida'); return; }
@@ -1472,7 +1478,7 @@ function bindEvents() {
     renderCalendar();
   };
   $('today').onclick = () => selectDate(new Date());
-  $('days').onclick = e => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(b.dataset.date)); };
+  $('days').onclick = /** @param {DomEvent<PointerEvent>} e */ e => { const b = e.target.closest('[data-date]'); if (b) selectDate(parseKey(b.dataset.date)); };
   $('food').onchange = () => updateUnit(true);
   $('foodSearch').oninput = renderFoodTable;
   $('tpcaSearch').oninput = renderCatalog;
@@ -1490,17 +1496,17 @@ function bindEvents() {
   $('scanNameForm').onsubmit = e => { e.preventDefault(); clearTimeout(nameTimer); searchByName(); $('scanName').blur(); };
   $('scanX').onclick = closeScan;
   renderShopping();
-  $('shopList').onclick = e => {
+  $('shopList').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const del = e.target.closest('[data-shop-del]');
     if (del) { shopping = shopping.filter(i => i.id !== del.dataset.shopDel); saveShopping(); }
   };
-  $('shopList').onchange = e => {
+  $('shopList').onchange = /** @param {DomEvent} e */ e => {
     const t = e.target.closest('[data-shop-toggle]');
     const item = t && shopping.find(i => i.id === t.dataset.shopToggle);
     if (item) { item.done = t.checked; saveShopping(); }
   };
   $('shopClear').onclick = () => { shopping = shopping.filter(i => !i.done); saveShopping(); };
-  $('scanResults').onclick = e => {
+  $('scanResults').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const cart = e.target.closest('[data-cart]');
     if (cart) {
       const item = nameResults[cart.dataset.cart];
@@ -1520,7 +1526,7 @@ function bindEvents() {
     closeScan();
     lookupBarcode(code);
   };
-  $('tpcaResults').onclick = e => {
+  $('tpcaResults').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const b = e.target.closest('[data-tpca]');
     if (b) addFromCatalog(b.dataset.tpca);
   };
@@ -1529,7 +1535,7 @@ function bindEvents() {
   $('sync').onclick = () => (account && !GSheets.hasToken() ? connectGoogle() : sync());
   bindWorkoutEvents();
 
-  $('meals').onclick = e => {
+  $('meals').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const edit = e.target.closest('[data-edit]');
     const del = e.target.closest('[data-del]');
     const add = e.target.closest('[data-add-meal]');
@@ -1542,7 +1548,7 @@ function bindEvents() {
     if (del) deleteEntry(del.dataset.del);
   };
 
-  $('weights').onclick = e => {
+  $('weights').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const b = e.target.closest('[data-del-weight]');
     const w = b && db.weights.find(x => x.date === b.dataset.delWeight);
     if (w && confirm(`¿Eliminar el registro de peso del ${w.date}?`)) {
@@ -1551,7 +1557,7 @@ function bindEvents() {
     }
   };
 
-  $('foods').onclick = e => {
+  $('foods').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const edit = e.target.closest('[data-edit-food]');
     if (edit) { startFoodEdit(edit.dataset.editFood); return; }
     const b = e.target.closest('[data-hide-food]');
@@ -1561,7 +1567,7 @@ function bindEvents() {
       change('Alimentos', { ...f, active: false });
     }
   };
-  $('deletedFoods').onclick = e => {
+  $('deletedFoods').onclick = /** @param {DomEvent<PointerEvent>} e */ e => {
     const b = e.target.closest('[data-restore-food]');
     const f = b && db.foods.find(x => x.id === b.dataset.restoreFood);
     if (f) change('Alimentos', { ...f, active: true });

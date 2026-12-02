@@ -1,0 +1,13 @@
+{
+  // Solo verificación de tipos sobre el JS existente: no compila ni genera archivos.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "skipLibCheck": true
+  },
+  "files": ["types.d.ts", "config.js", "sheets.js", "nutrition.js", "app.js"]
+}
