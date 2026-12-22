@@ -3,7 +3,7 @@ import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS_KEY } f
 import { $, addDays, dateKey, esc, labelCells, parseKey } from './utils.ts';
 import { db, meals } from './store.ts';
 import { renderAccount } from './shell.ts';
-import { activeFoods, activeTab, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.ts';
+import { activeFoods, activeTab, calendarSession, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.ts';
 import { fmt1, fmtInt, round1, totals } from './nutrition.ts';
 
 // ---------- Render ----------
@@ -110,7 +110,7 @@ export function renderCalendar() {
       return `<button class="${cls}" data-date="${k}"><span>${d.getDate()}</span><small>${w ? round1(w) + '<span class="unit"> kg</span>' : '—'}</small></button>`;
     }
     if (training) {
-      const session = loggedSession(k);
+      const session = calendarSession(k);
       const cls = ['day', k === selected && 'active', k === today && 'today', session && 'has-data'].filter(Boolean).join(' ');
       return `<button class="${cls}" data-date="${k}"><span>${d.getDate()}</span><small>${session ? esc(session) : '—'}</small></button>`;
     }

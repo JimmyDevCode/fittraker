@@ -32,8 +32,118 @@ export const CONFIG_DESCRIPTIONS: Record<string, string> = {
   altura_m: 'Altura en metros',
   peso_inicial_kg: 'Peso al iniciar el plan (kg)',
   meta_sesiones_semana: 'Sesiones de entreno por semana para mantener la racha',
-  comidas: 'Comidas del día, en orden y separadas por coma'
+  comidas: 'Comidas del día, en orden y separadas por coma',
+  bloque: 'Bloque de especialización activo: brazos, hombros o dominadas',
+  bloque_inicio: 'Fecha de inicio del bloque (vacío = sin bloque)',
+  dominadas_max: 'Máximo de dominadas seguidas (para el bloque de dominadas)',
+  volumen_paso: 'Ajuste de volumen aplicado a la rutina (0, 1 o 2)',
+  volumen_paso_fecha: 'Fecha en que se aplicó el último paso del ajuste de volumen'
 };
+
+// ---------- Ajuste de volumen ----------
+// Más series = más hipertrofia con retornos decrecientes (Pelland 2025): se sube poco a poco
+// donde la rutina base va corta (deltoides, pantorrillas, glúteo).
+export const VOLUME_KEY = 'volumen_paso';
+export const VOLUME_DATE_KEY = 'volumen_paso_fecha';
+export const VOLUME_WAIT_DAYS = 14;
+// Si el id no está en tu hoja, se busca un ejercicio activo de la misma sesión y músculo.
+export interface VolumeBump { id: string; session: string; muscle: string; add: number }
+export interface VolumeStep { title: string; changes: string[]; bumps: VolumeBump[]; adds?: RoutineItem[] }
+export const VOLUME_STEPS: VolumeStep[] = [
+  {
+    title: 'Paso 1',
+    changes: ['Hombro lateral 6 → 8 series/semana (+1 en Push y +1 en Torso)', 'Hombro posterior 3 → 5 (+2 de face pull en Torso)', 'Pantorrillas 5 → 7 (+2 en Pierna A)'],
+    bumps: [
+      { id: 'push-laterales', session: 'Push', muscle: 'Hombro Lateral', add: 1 },
+      { id: 'torso-laterales', session: 'Torso', muscle: 'Hombro Lateral', add: 1 },
+      { id: 'piernaa-pantorrilla', session: 'Pierna A', muscle: 'Pantorrillas', add: 2 }
+    ],
+    adds: [{ id: 'torso-face-pull', session: 'Torso', day: 'Jueves', order: 4.5, name: 'Face pull en polea', muscle: 'Hombro Posterior', sets: 2, repsMin: 12, repsMax: 15, rirTarget: '1–2', warmup: '', notes: '90 seg | Cuerda a la frente abriendo los codos; pausa de 1 seg atrás.', active: true }]
+  },
+  {
+    title: 'Paso 2',
+    changes: ['Hombro lateral 8 → 10 series/semana (+1 en Push y +1 en Torso)', 'Glúteo 6 → 8 (+1 abducción y +1 hip thrust)'],
+    bumps: [
+      { id: 'push-laterales', session: 'Push', muscle: 'Hombro Lateral', add: 1 },
+      { id: 'torso-laterales', session: 'Torso', muscle: 'Hombro Lateral', add: 1 },
+      { id: 'piernaa-abduccion', session: 'Pierna A', muscle: 'Glúteo / Cadera', add: 1 },
+      { id: 'piernab-hip-thrust', session: 'Pierna B', muscle: 'Glúteo / Cadera', add: 1 }
+    ]
+  }
+];
+
+// ---------- Bloques de especialización ----------
+// Un bloque a la vez: prioriza un grupo con volumen extra y baja un poco el resto para recuperarte.
+// Músculos pequeños (brazos, deltoides) aguantan entreno diario; las dominadas, 3 días por semana.
+export const BLOCK_KEY = 'bloque';
+export const BLOCK_START_KEY = 'bloque_inicio';
+export const PULLUP_MAX_KEY = 'dominadas_max';
+
+export interface BlockPlan { sets: number; reps?: [number, number]; text: string; note?: string }
+export interface BlockDef {
+  id: string; emoji: string; title: string; session: string; days: number;
+  trainDays: number[] | null;         // días de la semana (0 = lunes); null = todos los días
+  summary: string; evidence: string; reduceNote: string;
+  reduce: (ex: RoutineItem) => boolean;
+  variants: RoutineItem[][];          // se alternan sesión a sesión (A/B)
+  plan: (s: { n: number, day: number, week: number, last: boolean, max: number }) => BlockPlan;
+}
+
+const blockExercise = (session: string, id: string, order: number, name: string, muscle: string, repsMin: number, repsMax: number, rirTarget: string, warmup: string, notes: string): RoutineItem =>
+  ({ id: `bloque-${id}`, session, day: '', order, name, muscle, sets: 2, repsMin, repsMax, rirTarget, warmup, notes, active: true });
+
+// Series diarias por ejercicio: 2 la semana 1, 3 la semana 2 y 4 desde el día 16 (como Nippard).
+const dailyPlan = ({ day }: { day: number }): BlockPlan => {
+  const sets = day <= 7 ? 2 : day <= 15 ? 3 : 4;
+  return { sets, text: `${sets} series por ejercicio`, note: day === 8 || day === 16 ? `⬆️ Desde hoy sube a ${sets} series.` : undefined };
+};
+
+export const BLOCKS: BlockDef[] = [
+  {
+    id: 'brazos', emoji: '💪', title: 'Brazos', session: 'Brazos', days: 30, trainDays: null,
+    summary: 'Bíceps y tríceps todos los días con volumen creciente (2 → 3 → 4 series diarias), alternando ejercicios A/B.',
+    evidence: 'Inspirado en el experimento de Jeff Nippard (dic 2026): +1,9 cm de brazo en 30 días. Es una sola persona y parte puede ser hinchazón, pero encaja con la evidencia de que más volumen da más crecimiento.',
+    reduceNote: 'Pecho y espalda llevan 1 serie menos mientras dure el bloque.',
+    reduce: ex => ['Pecho', 'Espalda'].includes(ex.muscle),
+    variants: [
+      [blockExercise('Brazos', 'curl-inclinado', 1, 'Curl inclinado con mancuernas', 'Bíceps', 8, 12, '1–2', '50%×10', '90 seg | Brazos atrás, sin balanceo; sube empujando con el meñique.'),
+        blockExercise('Brazos', 'triceps-nuca', 2, 'Extensión de tríceps sobre la cabeza en polea', 'Tríceps', 8, 12, '1–2', '50%×10', '90 seg | Estira al máximo abajo: es lo que más hace crecer la cabeza larga.')],
+      [blockExercise('Brazos', 'curl-z', 1, 'Curl estricto con barra Z', 'Bíceps', 8, 12, '1–2', '50%×10', '90 seg | Codos fijos y espalda quieta, sin impulso.'),
+        blockExercise('Brazos', 'triceps-jalon', 2, 'Jalón de tríceps en polea', 'Tríceps', 10, 15, '1–2', '50%×10', '90 seg | Codos pegados al cuerpo; extiende del todo abajo.')]
+    ],
+    plan: dailyPlan
+  },
+  {
+    id: 'hombros', emoji: '🦾', title: 'Hombros 3D', session: 'Hombros', days: 30, trainDays: null,
+    summary: 'Deltoides lateral y posterior todos los días con volumen creciente (2 → 3 → 4 series diarias), alternando ejercicios A/B.',
+    evidence: 'Son músculos pequeños que fatigan poco y se recuperan rápido, así que toleran alta frecuencia; más series semanales dan más crecimiento (Pelland et al., 2025).',
+    reduceNote: 'Las elevaciones laterales y posteriores de tu rutina llevan 1 serie menos mientras dure el bloque.',
+    reduce: ex => ['Hombro Lateral', 'Hombro Posterior'].includes(ex.muscle),
+    variants: [
+      [blockExercise('Hombros', 'laterales-manc', 1, 'Elevaciones laterales con mancuernas', 'Hombro Lateral', 10, 15, '1–2', '50%×10', '60–90 seg | Sube hasta la altura del hombro, sin columpiar el torso.'),
+        blockExercise('Hombros', 'peck-inverso', 2, 'Peck deck inverso', 'Hombro Posterior', 10, 15, '1–2', '', '60–90 seg | Brazos casi rectos; abre sin juntar escápulas.')],
+      [blockExercise('Hombros', 'laterales-polea', 1, 'Elevación lateral en polea (a 1 brazo)', 'Hombro Lateral', 10, 15, '1–2', '50%×10', '60–90 seg | Polea por detrás del cuerpo para cargar el estiramiento.'),
+        blockExercise('Hombros', 'face-pull', 2, 'Face pull en polea', 'Hombro Posterior', 12, 15, '1–2', '', '60–90 seg | Tira hacia la frente con los codos altos y rota afuera al final.')]
+    ],
+    plan: dailyPlan
+  },
+  {
+    id: 'dominadas', emoji: '🧗', title: 'Dominadas', session: 'Dominadas', days: 28, trainDays: [0, 2, 4],
+    summary: 'Lunes, miércoles y viernes: muchas series cortas de dominadas lejos del fallo, subiendo el total de reps cada semana. La última sesión pruebas tu nuevo máximo.',
+    evidence: 'Para ganar fuerza, entrenar el ejercicio más veces por semana sí ayuda (Pelland et al., 2025), y las series lejos del fallo dan casi la misma fuerza con menos fatiga (Robinson et al., 2024).',
+    reduceNote: 'Los jalones de tu rutina llevan 1 serie menos mientras dure el bloque.',
+    reduce: ex => ex.muscle === 'Espalda' && /jal[oó]n/i.test(ex.name),
+    variants: [[blockExercise('Dominadas', 'dominadas', 1, 'Dominadas (agarre prono o neutro)', 'Espalda', 3, 3, '2–3', '',
+      '2 min | Series limpias, sin llegar al fallo: es práctica de fuerza. En peso pon 0 o el lastre. Si una serie no sale, termínala con banda o negativas.')]],
+    plan: ({ week, last, max }) => {
+      if (last) return { sets: 1, reps: [max + 1, max + 5], text: '🏁 Prueba de máximo: 1 serie al fallo con buena técnica', note: 'Anota tu nuevo máximo al empezar el próximo bloque.' };
+      const reps = Math.max(2, Math.round(max * 0.6)) + (week >= 3 ? 1 : 0);
+      const sets = week % 2 ? 5 : 6;
+      return { sets, reps: [reps, reps], text: `${sets} × ${reps} reps (${sets * reps} en total)`, note: week === 3 ? '⬆️ Esta semana sube 1 rep por serie.' : undefined };
+    }
+  }
+];
+
 
 // El orden importa para migrar los datos de la v1 (guardaban el índice del alimento).
 // Valores por 100 g (unidad "g"), por 100 ml (unidad "ml") o por unidad (unidad "unidad").

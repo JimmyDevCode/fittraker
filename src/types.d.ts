@@ -37,6 +37,8 @@ interface RoutineItem {
   id: string; session: string; day: string; order: number; name: string; muscle: string;
   sets: number; repsMin: number; repsMax: number; rirTarget: number | string;
   warmup?: string; notes?: string; active?: boolean; updatedAt?: string;
+  reducedBy?: number;
+  planText?: string;
 }
 
 interface SetLog {
