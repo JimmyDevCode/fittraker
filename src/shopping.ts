@@ -59,7 +59,7 @@ export async function searchByName() {
     ? nameResults.map((r, i) => {
         const p = r.per100 || {};
         const chips = hasValue(p.k)
-          ? `<i>${round1(p.k)} kcal</i><i>P ${round1(p.p ?? 0)}</i><i>C ${round1(p.c ?? 0)}</i><i>G ${round1(p.f ?? 0)}</i><i class="store">/100 g</i>`
+          ? `<i>${round1(p.k)} kcal</i><i>P ${round1(p.p ?? 0)}</i><i>C ${round1(p.c ?? 0)}</i><i>G ${round1(p.f ?? 0)}</i><i class="store">/100 ${r.unit || 'g'}</i>`
           : '<i class="off">sin macros · los completas tú</i>';
         const meta = [r.quantity, r.store].filter(Boolean).map(esc).join(' · ');
         const off = r.listPrice && r.price ? Math.round((1 - r.price / r.listPrice) * 100) : 0;

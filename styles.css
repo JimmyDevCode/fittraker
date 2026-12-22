@@ -91,6 +91,7 @@ label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px
 .form { display: grid; grid-template-columns: 1.2fr 1.4fr 1fr 1fr auto; gap: 12px; align-items: end; }
 .form.auto { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .form.auto .wide { grid-column: span 2; }
+.form.auto .full { grid-column: 1 / -1; }
 
 .metrics { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 12px; margin: 18px 0; }
 .metric { --macro: var(--accent); background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--macro); border-radius: 14px; padding: 16px; }

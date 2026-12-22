@@ -138,9 +138,10 @@ export async function lookupBarcode(code: string) {
   let name = '';
   let values: Record<string, any> = {};
   let networkError = false;
+  let unit: 'g' | 'ml' = 'g';
 
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,brands,nutriments`);
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,brands,quantity,nutriments`);
     const data = await res.json();
     if (data.status === 1) {
       const n = data.product.nutriments || {};
@@ -150,6 +151,8 @@ export async function lookupBarcode(code: string) {
         k: n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : null),
         p: n.proteins_100g, c: n.carbohydrates_100g, f: n.fat_100g, fiber: n.fiber_100g, sugar: n.sugars_100g
       };
+      // Para líquidos, Open Food Facts guarda los valores por 100 ml en los campos *_100g.
+      if (/\d\s*(ml|cl|l)\b/i.test(data.product.quantity || '')) unit = 'ml';
       sources.push('Open Food Facts');
     }
   } catch { networkError = true; }
@@ -161,6 +164,7 @@ export async function lookupBarcode(code: string) {
       const store = res.ok ? await res.json() : null;
       if (store?.found) {
         name ||= [store.name, store.brand].filter(Boolean).join(' · ');
+        if (!sources.length && store.unit === 'ml') unit = 'ml';
         Object.entries(store.per100 || {}).forEach(([k, v]) => { if (!hasValue(values[k]) && hasValue(v)) values[k] = v; });
         sources.push(store.store);
       }
@@ -174,17 +178,17 @@ export async function lookupBarcode(code: string) {
       : `❌ No encontré el código ${code}. Llénalo a mano desde la etiqueta y quedará guardado con ese código.`);
     return;
   }
-  presentFood(name, values, sources, code);
+  presentFood(name, values, sources, code, unit);
 }
 
-export function presentFood(name: string, values: Record<string, any>, sources: string[], code?: string) {
+export function presentFood(name: string, values: Record<string, any>, sources: string[], code?: string, unit: 'g' | 'ml' = 'g') {
   resetFoodForm();
   pendingFoodSource = `${sources.join(' + ')}${code ? ` · EAN ${code}` : ''}`;
   $('foodName').value = name;
-  $('foodUnit').value = 'g';
+  $('foodUnit').value = unit;
   Object.entries(FOOD_INPUTS).forEach(([k, input]) => { $(input).value = hasValue(values[k]) ? String(round1(values[k])) : ''; });
   const missing = ['k', 'p', 'c', 'f'].filter(k => !hasValue(values[k])).length;
   showFoodForm(missing
-    ? `⚠️ Encontrado en ${sources.join(' y ')}, pero faltan datos. Completa los macros desde la etiqueta (por 100 g).`
-    : `✅ Encontrado en ${sources.join(' y ')}. Revisa los valores (por 100 g) y toca "Añadir alimento".`);
+    ? `⚠️ Encontrado en ${sources.join(' y ')}, pero faltan datos. Completa los macros desde la etiqueta (por 100 ${unit}).`
+    : `✅ Encontrado en ${sources.join(' y ')}. Revisa los valores (por 100 ${unit}) y toca "Añadir alimento".`);
 }

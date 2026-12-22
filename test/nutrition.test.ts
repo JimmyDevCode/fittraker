@@ -160,6 +160,13 @@ test('energyCheck: por unidad no aplica el límite de 100 g', () => {
   assert.equal(N.energyCheck({ k: 605, p: 50, c: 40, f: 25 }, { unit: 'unidad' }).status, 'ok');
 });
 
+test('ml: escala por 100 ml, sin límite de 100 g ni nota crudo/cocido', () => {
+  const ACEITE = { id: 'aceite', name: 'Aceite de oliva', unit: 'ml', k: 820, p: 0, c: 0, f: 92 };
+  assert.equal(N.macrosFor(ACEITE, 15).k, 123);
+  assert.equal(N.energyCheck({ k: 320, p: 0, c: 80, f: 0 }, { unit: 'ml' }).reasons.length, 0);
+  assert.equal(N.stateNote({ name: 'Leche entera', unit: 'ml' }), '');
+});
+
 test('inferState: solo cuando el nombre lo dice; ambiguo o desconocido queda vacío', () => {
   assert.equal(N.inferState('Pechuga de pollo cruda'), 'crudo');
   assert.equal(N.inferState('Avena seca'), 'crudo');

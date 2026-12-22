@@ -82,16 +82,16 @@ Cada hoja es una tabla: la fila 1 tiene los encabezados y cada fila siguiente es
 | Hoja | Clave | Columnas |
 |------|-------|----------|
 | `Registros` | `ID` | ID, Fecha (AAAA-MM-DD), Comida, AlimentoID, Alimento, Cantidad, Unidad, Kcal, Proteína (g), Carbohidratos (g), Grasas (g), Notas, CreadoEn, ActualizadoEn, Eliminado, Fibra (g), Azúcares (g), Estado |
-| `Alimentos` | `ID` | ID, Nombre, Unidad (`g` o `unidad`), Kcal, Proteína (g), Carbohidratos (g), Grasas (g), Activo, ActualizadoEn, Fibra (g), Azúcares (g), Fuente, Estado |
+| `Alimentos` | `ID` | ID, Nombre, Unidad (`g`, `ml` o `unidad`), Kcal, Proteína (g), Carbohidratos (g), Grasas (g), Activo, ActualizadoEn, Fibra (g), Azúcares (g), Fuente, Estado |
 | `Peso` | `Fecha` | Fecha, Peso (kg), Cintura (cm), Grasa (%), Nota, ActualizadoEn, Eliminado |
 | `Rutina` | `ID` | ID, Sesión, Día, Orden, Ejercicio, Músculo, Series, Reps mín, Reps máx, RIR objetivo, Aproximación, Descanso / Técnica, Activo, ActualizadoEn |
 | `Series` | `ID` | ID, Fecha, Sesión, EjercicioID, Ejercicio, Serie, Peso (kg), Reps, RIR, Notas, CreadoEn, ActualizadoEn, Eliminado |
 | `Config` | `Clave` | Clave, Valor, Descripción |
 
-- **Alimentos:** los valores son por 100 g si la unidad es `g`, o por unidad si es `unidad`. Puedes añadir alimentos desde la web o directamente en la hoja. El botón 🗑 elimina un alimento marcando `Activo = FALSE` (la fila no se borra para no romper la sincronización entre dispositivos); los registros anteriores se conservan y puedes recuperarlo desde **🗑 Eliminados**.
+- **Alimentos:** los valores son por 100 g si la unidad es `g`, por 100 ml si es `ml` (bebidas, aceites, salsas) o por unidad si es `unidad`. Puedes añadir alimentos desde la web o directamente en la hoja. El botón 🗑 elimina un alimento marcando `Activo = FALSE` (la fila no se borra para no romper la sincronización entre dispositivos); los registros anteriores se conservan y puedes recuperarlo desde **🗑 Eliminados**.
 - **Datos faltantes:** una celda vacía es "sin dato", nunca 0. Los totales indican cuántos registros no tienen el dato. Un 0 solo se guarda si la fuente o tú lo declaran.
 - **Crudo / cocido:** la columna `Estado` (`crudo`, `cocido` o vacío = no indicado) dice a qué estado corresponden los valores del alimento; los registros guardan el estado del momento. Los alimentos de la Tabla Peruana lo toman de su nombre solo si lo dice explícitamente ("sancochado", "crudo"…); si no, queda sin indicar. Al registrar se muestra si hay que pesar en crudo o en cocido.
-- **Cálculo y redondeo:** las cantidades se calculan proporcionalmente a los valores por 100 g (o por unidad) sin redondear; solo se redondea al mostrar.
+- **Cálculo y redondeo:** las cantidades se calculan proporcionalmente a los valores por 100 g, 100 ml o por unidad sin redondear; solo se redondea al mostrar.
 - **Kcal declaradas vs. calculadas:** las kcal de la fuente nunca se reemplazan. Se comparan con 4/4/9, con 4/4/9 sin fibra (método de la Tabla Peruana), con fibra a 2 kcal/g y con los factores propios de la fuente cuando se conocen (p. ej. USDA para legumbres). Si ninguno cuadra (±10 %) o faltan datos, el alimento muestra ⚠️ con el motivo.
 - **Fibra y azúcares:** opcionales y sin meta. Se suman en el día solo para los alimentos que tienen el dato; el resto cuenta como "sin dato". El azúcar es parte de los carbohidratos, no se suma aparte.
 - **Tabla Peruana:** en **🥗 Alimentos** puedes buscar entre los 1 125 alimentos de las *Tablas Peruanas de Composición de Alimentos* (INS/CENAN, `data/tabla-peruana.json`) y agregarlos con un toque (`Fuente = Tabla Peruana INS · <código>`). La tabla trae fibra pero no azúcares; complétalos desde la etiqueta si te interesan. Los alimentos que el INS marca con `*` o `**` (dato tomado de una tabla extranjera, no analizado en Perú) se muestran con la etiqueta **No medido en Perú**; el nombre guardado no cambia.
@@ -100,7 +100,7 @@ Cada hoja es una tabla: la fila 1 tiene los encabezados y cada fila siguiente es
 - **Rutina:** se crea con la rutina PPL + Torso/Pierna. Edítala en la hoja (ejercicios, series, rango de reps) y pulsa **Sincronizar**. `Activo = FALSE` quita un ejercicio. `Aproximación` usa el formato `50%×8 · 80%×3-4` (% del peso efectivo × reps) y la web calcula los kilos redondeando a 2.5 kg. Para añadir una sesión nueva, usa un nombre nuevo en `Sesión`.
 - **Series:** una fila por serie efectiva. La web sugiere la sesión según la semana (la primera que aún no hiciste), muestra lo que hiciste la última vez y aplica doble progresión: si todas las series llegaron al tope del rango de reps, sugiere subir 2.5 kg; si no, mantener el peso y sumar reps.
 - **Borrado lógico:** eliminar un registro, una serie o un peso marca `Eliminado = TRUE` y conserva la fila.
-- **Config:** contiene `meta_kcal`, `meta_proteina`, `meta_carbohidratos`, `meta_grasas`, `altura_m`, `peso_inicial_kg` y `meta_sesiones_semana`.
+- **Config:** contiene `meta_kcal`, `meta_proteina`, `meta_carbohidratos`, `meta_grasas`, `altura_m`, `peso_inicial_kg`, `meta_sesiones_semana` y `comidas` (las comidas del día en orden y separadas por coma; se editan en Ajustes → Metas).
 - **Rachas:** entreno = semanas seguidas (lunes a domingo) con al menos `meta_sesiones_semana` días entrenados, sin importar qué día; proteína = días seguidos llegando a `meta_proteina`. La semana o el día en curso no rompen la racha hasta que terminan.
 
 ## Sincronización

@@ -1,6 +1,6 @@
 // Proxy sin CORS hacia el catálogo VTEX de supermercados peruanos (API no oficial).
-// GET /api/tienda?ean=7751271033657 → { found, name, brand, store, quantity, per100 }
-// GET /api/tienda?q=leche gloria → { results: [{ name, brand, store, ean, quantity, per100 }] }
+// GET /api/tienda?ean=7751271033657 → { found, name, brand, store, quantity, unit, per100 }
+// GET /api/tienda?q=leche gloria → { results: [{ name, brand, store, ean, quantity, unit, per100 }] }
 
 interface Store { name: string; host: string }
 interface Amount { value: number; unit: string }
@@ -26,6 +26,7 @@ interface Hit {
   name: string;
   brand: string | null;
   quantity: unknown;
+  unit: 'g' | 'ml';
   per100: Per100;
 }
 
@@ -63,7 +64,7 @@ function field(product: VtexProduct, pattern: RegExp) {
 function normalize(product: VtexProduct, store: string): Hit {
   const serving = field(product, /^porci[oó]n sugerida$/i);
   const per100: Per100 = {};
-  // Los valores vienen por porción: solo se convierten a 100 g si la porción está en g o ml.
+  // Los valores vienen por porción: se convierten a 100 g o 100 ml según la unidad de la porción.
   if (serving && ['g', 'gr', 'ml'].includes(serving.unit) && serving.value > 0) {
     const factor = 100 / serving.value;
     const scale = (a: Amount | null) => (a ? Math.round(a.value * factor * 10) / 10 : null);
@@ -86,6 +87,7 @@ function normalize(product: VtexProduct, store: string): Hit {
     name: product.productName,
     brand: product.brand || null,
     quantity: first(product['Contenido Neto']) || null,
+    unit: serving?.unit === 'ml' ? 'ml' : 'g',
     per100
   };
 }

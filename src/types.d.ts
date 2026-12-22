@@ -1,6 +1,6 @@
 // Tipos compartidos para el chequeo con `npm run typecheck` (los .js siguen siendo scripts clásicos).
 
-type Unit = 'g' | 'unidad' | string;
+type Unit = 'g' | 'ml' | 'unidad' | string;
 type FoodState = 'crudo' | 'cocido' | '' | null | undefined;
 type Nutrient = number | null | undefined;
 type MacroId = 'k' | 'p' | 'c' | 'f';
@@ -47,7 +47,7 @@ interface SetLog {
 
 interface Db {
   entries: Entry[]; foods: Food[]; weights: WeightLog[]; routine: RoutineItem[]; sets: SetLog[];
-  config: Record<string, number>;
+  config: Record<string, number | string>;
 }
 
 /** Fila cruda leída de una hoja (columnas por nombre de campo). */
@@ -64,7 +64,7 @@ interface CatalogFood {
 /** Resultado de /api/tienda (búsqueda por nombre en supermercados). */
 interface StoreResult {
   name: string; brand?: string; store: string; ean?: string; quantity?: string; url?: string;
-  price?: number; listPrice?: number; per100?: Partial<Record<NutrientId, number | null>>;
+  price?: number; listPrice?: number; unit?: 'g' | 'ml'; per100?: Partial<Record<NutrientId, number | null>>;
 }
 
 /** Ítem de la lista de compras (solo local). */

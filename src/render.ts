@@ -1,7 +1,7 @@
 import * as Nutrition from './nutrition.ts';
-import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS } from './data.ts';
+import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS_KEY } from './data.ts';
 import { $, addDays, dateKey, esc, labelCells, parseKey } from './utils.ts';
-import { db } from './store.ts';
+import { db, meals } from './store.ts';
 import { renderAccount } from './shell.ts';
 import { activeFoods, activeTab, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.ts';
 import { fmt1, fmtInt, round1, totals } from './nutrition.ts';
@@ -202,7 +202,12 @@ export function extrasLine(t: Totals) {
 export const ORPHAN_MEAL = 'Sin comida asignada';
 
 export function renderMeals() {
-  const day = Nutrition.dayBreakdown(entriesOn(dateKey(selectedDate)), MEALS);
+  const entries = entriesOn(dateKey(selectedDate));
+  const configured = meals();
+  // Comidas que ya no están en la lista pero tienen registros ese día se siguen mostrando con su nombre.
+  const list = [...configured, ...new Set(entries.map(e => e.meal).filter(m => m && !configured.includes(m)))];
+  fillMealSelect(configured);
+  const day = Nutrition.dayBreakdown(entries, list);
   if (!day.consistent) console.error('FitTracker: los totales por comida no suman el total del día', day);
   $('dayLabel').textContent = selectedDate.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const card = (meal: string, i: number, list: Entry[], t: Totals) => {
@@ -216,13 +221,28 @@ export function renderMeals() {
       : '';
     return `<details class="meal collapsible" style="order:${i}" data-meal="${esc(meal)}"${closedMeals.has(meal) ? '' : ' open'}><summary><div><div class="row"><b>${esc(meal)}</b>${list.length ? `<small>${Math.round(t.k)} kcal</small>` : ''}</div>${macros}</div></summary>${items}</details>`;
   };
-  const cards = MEALS.map((meal, i) => card(meal, i, day.byMeal[meal], day.mealTotals[meal]));
-  // Registros con una comida desconocida (p. ej. editada a mano en la hoja): suman al día, así que se muestran.
-  if (day.orphans.length) cards.push(card(ORPHAN_MEAL, MEALS.length, day.orphans, day.orphanTotals));
+  const cards = list.map((meal, i) => card(meal, i, day.byMeal[meal], day.mealTotals[meal]));
+  // Registros sin comida (p. ej. editados a mano en la hoja): suman al día, así que se muestran.
+  if (day.orphans.length) cards.push(card(ORPHAN_MEAL, list.length, day.orphans, day.orphanTotals));
   $('meals').innerHTML = cards.join('');
 }
 
 // Recuerda qué comidas están plegadas para que no se reabran al re-renderizar.
+export function fillMealSelect(list: string[]) {
+  const select = $('meal');
+  const current = select.value;
+  const html = list.map(m => `<option>${esc(m)}</option>`).join('');
+  if (select.innerHTML === html) return;
+  select.innerHTML = html;
+  select.value = list.includes(current) ? current : defaultMeal(list);
+}
+
+export function defaultMeal(list = meals()) {
+  const h = new Date().getHours();
+  const byHour = h < 11 ? 'Desayuno' : h < 16 ? 'Almuerzo' : h < 19 ? 'Merienda' : 'Cena';
+  return list.includes(byHour) ? byHour : list[0];
+}
+
 export const closedMeals = new Set();
 $('meals').addEventListener('toggle', (e: DomEvent) => {
   const meal = e.target.dataset.meal;
@@ -271,7 +291,7 @@ export function renderFoodTable() {
   const query = normalizeText($('foodSearch').value.trim());
   const shown = query ? foods.filter(f => normalizeText(f.name).includes(query)) : foods;
   $('foodCount').textContent = `(${foods.length})`;
-  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}${stateTag(f)}${importedTag(f)}${alertTag(Nutrition.foodAlerts(f))}</td><td>${f.unit === 'unidad' ? 'por unidad' : 'por 100 g'}</td>` +
+  $('foods').innerHTML = shown.length ? shown.map(f => `<tr><td>${esc(f.name)}${stateTag(f)}${importedTag(f)}${alertTag(Nutrition.foodAlerts(f))}</td><td>${Nutrition.baseLabel(f.unit)}</td>` +
     `<td>${fmt1(f.k)}</td><td>${fmt1(f.p, ' g')}</td><td>${fmt1(f.c, ' g')}</td><td>${fmt1(f.f, ' g')}</td>` +
     `<td>${hasValue(f.fiber) ? round1(f.fiber) + ' g' : '—'}</td><td>${hasValue(f.sugar) ? round1(f.sugar) + ' g' : '—'}</td>` +
     `<td><div class="actions"><button class="secondary" data-edit-food="${esc(f.id)}" aria-label="Editar ${esc(f.name)}">✎</button>` +
@@ -302,14 +322,15 @@ export function updateUnit(resetAmount: boolean) {
   if (!food) return;
   const changed = $('unit').value !== food.unit;
   $('unit').value = food.unit;
-  if (resetAmount || changed) $('amount').value = food.unit === 'unidad' ? '3' : '100';
+  if (resetAmount || changed) $('amount').value = food.unit === 'unidad' ? '3' : food.unit === 'ml' ? '250' : '100';
   const note = [Nutrition.stateNote(food), alertText(Nutrition.foodAlerts(food))].filter(Boolean).join(' ');
   $('foodHint').textContent = note;
   $('foodHint').hidden = !note;
 }
 
 export function fillForms() {
-  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = (db.config[k] ?? DEFAULT_CONFIG[k]) as any; });
+  CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = String(db.config[k] ?? DEFAULT_CONFIG[k]); });
+  $('cfg-' + MEALS_KEY).value = meals().join(', ');
   fillWeightForm();
 }
 

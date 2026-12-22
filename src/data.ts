@@ -6,7 +6,8 @@ export const STORE_PREFIX = 'fittracker-v3:';
 export const ACCOUNT_KEY = 'fittracker-account';
 export const LOCAL_MODE_KEY = 'fittracker-local-mode';
 export const TIPS_KEY = 'fittracker-tips-vistos';
-export const MEALS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena'];
+export const DEFAULT_MEALS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena'];
+export const MEALS_KEY = 'comidas';
 export const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const TABLES = ['Alimentos', 'Config', 'Registros', 'Peso', 'Rutina', 'Series'];
 export const KEY_FIELD: Record<string, string> = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id' };
@@ -30,11 +31,12 @@ export const CONFIG_DESCRIPTIONS: Record<string, string> = {
   meta_grasas: 'Meta diaria de grasas (g)',
   altura_m: 'Altura en metros',
   peso_inicial_kg: 'Peso al iniciar el plan (kg)',
-  meta_sesiones_semana: 'Sesiones de entreno por semana para mantener la racha'
+  meta_sesiones_semana: 'Sesiones de entreno por semana para mantener la racha',
+  comidas: 'Comidas del día, en orden y separadas por coma'
 };
 
 // El orden importa para migrar los datos de la v1 (guardaban el índice del alimento).
-// Valores por 100 g (unidad "g") o por unidad (unidad "unidad").
+// Valores por 100 g (unidad "g"), por 100 ml (unidad "ml") o por unidad (unidad "unidad").
 // Estado solo cuando el nombre lo indica; fibra/azúcares/fuente solo si están verificados.
 export const DEFAULT_FOOD_ROWS: [string, string, Unit, number, number, number, number, FoodState?, number?, number?, string?][] = [
   ['pollo-crudo', 'Pechuga de pollo cruda', 'g', 120, 23, 0, 2.6, 'crudo'],

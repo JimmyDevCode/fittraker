@@ -260,6 +260,7 @@
       <div><label for="cfg-altura_m">Altura (m)</label><input id="cfg-altura_m" type="number" min="1" max="2.5" step="0.01" required></div>
       <div><label for="cfg-peso_inicial_kg">Peso inicial (kg)</label><input id="cfg-peso_inicial_kg" type="number" min="20" max="400" step="0.1" required></div>
       <div><label for="cfg-meta_sesiones_semana">Sesiones por semana (racha)</label><input id="cfg-meta_sesiones_semana" type="number" min="1" max="7" step="1" required></div>
+      <div class="full"><label for="cfg-comidas">Comidas del día</label><input id="cfg-comidas" type="text" required placeholder="Desayuno, Media mañana, Almuerzo, Pre-entreno, Cena" aria-describedby="cfg-comidas-hint"><small class="hint" id="cfg-comidas-hint">En orden y separadas por coma. Los registros de una comida que quites se siguen mostrando.</small></div>
       <button type="submit">Guardar metas</button>
     </form>
   </details>
@@ -286,7 +287,7 @@
     <h3 id="foodFormTitle">Añadir alimento a mano</h3>
     <form class="form auto" id="foodForm">
       <div class="wide"><label for="foodName">Nombre</label><input id="foodName" maxlength="100" required></div>
-      <div><label for="foodUnit">Base</label><select id="foodUnit"><option value="g">por 100 g</option><option value="unidad">por unidad</option></select></div>
+      <div><label for="foodUnit">Base</label><select id="foodUnit"><option value="g">por 100 g</option><option value="ml">por 100 ml</option><option value="unidad">por unidad</option></select></div>
       <div><label for="foodState">Estado</label><select id="foodState"><option value="">No indicado</option><option value="crudo">Crudo / seco</option><option value="cocido">Cocido / listo</option></select></div>
       <div><label for="foodK">Kcal</label><input id="foodK" type="number" step="0.1" min="0" required></div>
       <div><label for="foodP">Proteína (g)</label><input id="foodP" type="number" step="0.1" min="0" required></div>

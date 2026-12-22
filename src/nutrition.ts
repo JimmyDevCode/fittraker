@@ -33,7 +33,7 @@ function round1(n: unknown) {
 const fmt1 = (v: unknown, suffix: string = '') => (isKnown(v) ? round1(v) + suffix : '—');
 const fmtInt = (v: unknown, suffix: string = '') => (isKnown(v) ? Math.round(clean(v)) + suffix : '—');
 
-// Factor de porción: valores por 100 g (unidad "g") o por unidad (unidad "unidad").
+// Factor de porción: valores por 100 g o 100 ml (unidad "g"/"ml") o por unidad (unidad "unidad").
 const portionFactor = (unit: string | undefined, amount: unknown) => (unit === 'unidad' ? Number(amount) : Number(amount) / 100);
 
 function macrosFor(food: NutrientValues & { unit?: string }, amount: unknown): Nutrients {
@@ -104,13 +104,17 @@ function energyModels({ p, c, f, fiber }: NutrientValues, factors: Factors | nul
 // status: 'ok' (cuadra con 4/4/9) · 'explained' (cuadra con otro modelo legítimo)
 //         'inconsistent' (no cuadra con ninguno o hay valores imposibles) · 'incomplete' (faltan datos)
 const LABELS: Record<MacroId, string> = { k: 'kcal', p: 'proteína', c: 'carbohidratos', f: 'grasas' };
+// Texto de la base de los valores nutricionales de un alimento.
+const baseLabel = (unit: string | undefined) => (unit === 'unidad' ? 'por unidad' : unit === 'ml' ? 'por 100 ml' : 'por 100 g');
+
 function energyCheck(values: NutrientValues, { factors = null, unit = 'g', tolerancePct = 0.1, toleranceKcal = 5 }: { factors?: Factors | null, unit?: string, tolerancePct?: number, toleranceKcal?: number } = {}) {
   const missing = MACRO_IDS.filter(id => !isKnown(values[id]));
   if (missing.length) return { status: 'incomplete' as const, missing, reasons: [`sin dato de ${missing.map(id => LABELS[id]).join(', ')} en la fuente`] };
   const [k, p, c, f] = MACRO_IDS.map(id => Number(values[id]));
   const reasons: string[] = [];
   if ([k, p, c, f].some(n => n < 0)) reasons.push('hay valores negativos');
-  if (unit !== 'unidad' && p + c + f > 100.5) reasons.push(`proteína + carbohidratos + grasas suman ${round1(p + c + f)} g en 100 g`);
+  // En 100 ml puede haber más de 100 g de macros (aceite, jarabes), así que solo se valida por peso.
+  if (unit === 'g' && p + c + f > 100.5) reasons.push(`proteína + carbohidratos + grasas suman ${round1(p + c + f)} g en 100 g`);
   if (isKnown(values.fiber) && Number(values.fiber) > c + 0.05 && c > 0) {
     reasons.push('la fibra supera a los carbohidratos (¿la fuente da carbohidratos disponibles?)');
   }
@@ -155,7 +159,7 @@ function stateNote(food: Partial<Food> | null | undefined) {
   const state = normalizeState(food?.state);
   if (state === 'crudo') return 'Valores para el alimento crudo/seco: pésalo antes de cocinarlo.';
   if (state === 'cocido') return 'Valores para el alimento cocido: pésalo ya cocido.';
-  if (food?.unit === 'unidad') return '';
+  if (food?.unit === 'unidad' || food?.unit === 'ml') return '';
   const guess = inferState(food?.name);
   return guess
     ? `Estado crudo/cocido no indicado (el nombre sugiere ${STATES[guess]}). Confírmalo con ✎ en Alimentos.`
@@ -201,5 +205,5 @@ function foodAlerts(food: Partial<Food> | null | undefined) {
 export {
   MACRO_IDS, EXTRA_IDS, NUTRIENT_IDS, STATES, SOURCE_NOTES,
   isKnown, toNumberOrNull, clean, round1, fmt1, fmtInt, portionFactor, macrosFor, rescaleEntry, totals,
-  dayBreakdown, energyModels, energyCheck, normalizeState, inferState, stateNote, isImported, foodAlerts
+  dayBreakdown, energyModels, energyCheck, normalizeState, inferState, stateNote, isImported, foodAlerts, baseLabel
 };

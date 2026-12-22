@@ -1,10 +1,10 @@
 import * as Nutrition from './nutrition.ts';
-import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS } from './data.ts';
+import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS_KEY } from './data.ts';
 import { $, addDays, dateKey, newId, numOrNull, parseKey, scrollBehavior, slug } from './utils.ts';
-import { account, change, connectGoogle, db, signOut, sync } from './store.ts';
+import { account, change, connectGoogle, db, meals, signOut, sync } from './store.ts';
 import { startLocal } from './shell.ts';
 import { bindWorkoutEvents, entriesOn, goTab, hasValue } from './training.ts';
-import { alertText, fillWeightForm, moveCalendar, renderFoodTable, selectDate, selectedDate, toggleCalendar, updateUnit } from './render.ts';
+import { alertText, fillMealSelect, fillWeightForm, moveCalendar, renderFoodTable, selectDate, selectedDate, toggleCalendar, updateUnit } from './render.ts';
 import { addFromCatalog, loadCatalog, renderCatalog } from './catalog.ts';
 import { closeScan, lookupBarcode, pendingFoodSource, presentFood, setPendingFoodSource, setScanStatus, startScan, stopScan, toast } from './scanner.ts';
 import { addToShopping, clearDoneShopping, nameResults, removeShopItem, renderShopping, saveShopping, searchByName, shopping } from './shopping.ts';
@@ -105,7 +105,8 @@ export function copyPreviousDay() {
 
 export function exportCsv() {
   const header = ['fecha', 'comida', 'alimento', 'cantidad', 'unidad', 'kcal', 'proteina_g', 'carbohidratos_g', 'grasas_g', 'fibra_g', 'azucares_g', 'notas'];
-  const rows = db.entries.toSorted((a, b) => a.date.localeCompare(b.date) || MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
+  const order = meals();
+  const rows = db.entries.toSorted((a, b) => a.date.localeCompare(b.date) || order.indexOf(a.meal) - order.indexOf(b.meal))
     .map(e => [e.date, e.meal, e.food, e.amount, e.unit, e.k, e.p, e.c, e.f, e.fiber, e.sugar, e.notes || '']);
   const csv = '\ufeff' + [header, ...rows].map(r => r.map(x => '"' + String(x ?? '').replaceAll('"', '""') + '"').join(',')).join('\r\n');
   const a = document.createElement('a');
@@ -115,14 +116,8 @@ export function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
-export function defaultMeal() {
-  const h = new Date().getHours();
-  return h < 11 ? 'Desayuno' : h < 16 ? 'Almuerzo' : h < 19 ? 'Merienda' : 'Cena';
-}
-
 export function bindEvents() {
-  $('meal').innerHTML = MEALS.map(m => `<option>${m}</option>`).join('');
-  $('meal').value = defaultMeal();
+  fillMealSelect(meals());
 
   $('prevMonth').onclick = () => moveCalendar(-1);
   $('nextMonth').onclick = () => moveCalendar(1);
@@ -167,7 +162,7 @@ export function bindEvents() {
     const r = b && nameResults[(b.dataset.result as any)];
     if (!r) return;
     closeScan();
-    presentFood([r.name, r.brand].filter(Boolean).join(' · '), r.per100 || {}, [r.store], r.ean);
+    presentFood([r.name, r.brand].filter(Boolean).join(' · '), r.per100 || {}, [r.store], r.ean, r.unit);
   };
   $('scanForm').onsubmit = e => {
     e.preventDefault();
@@ -253,9 +248,11 @@ export function bindEvents() {
 
   $('goalsForm').onsubmit = e => {
     e.preventDefault();
-    const rows = CONFIG_FIELDS.map(key => ({ key, value: numOrNull($('cfg-' + key).value) }))
+    const rows: { key: string, value: number | string | null, description: string }[] = CONFIG_FIELDS.map(key => ({ key, value: numOrNull($('cfg-' + key).value) }))
       .filter(r => r.value != null && r.value !== Number(db.config[r.key]))
       .map(r => ({ ...r, description: CONFIG_DESCRIPTIONS[r.key] || '' }));
+    const mealList = [...new Set($('cfg-' + MEALS_KEY).value.split(',').map(m => m.trim()).filter(Boolean))].join(', ');
+    if (mealList && mealList !== meals().join(', ')) rows.push({ key: MEALS_KEY, value: mealList, description: CONFIG_DESCRIPTIONS[MEALS_KEY] });
     if (rows.length) change('Config', rows);
   };
 

@@ -1,4 +1,4 @@
-import { ACCOUNT_KEY, CONFIG_DESCRIPTIONS, DEFAULT_CONFIG, DEFAULT_FOODS, DEFAULT_ROUTINE, KEY_FIELD, LEGACY_KEY, LOCAL_MODE_KEY, MEALS, STORE_KEY, STORE_PREFIX, TABLES } from './data.ts';
+import { ACCOUNT_KEY, CONFIG_DESCRIPTIONS, DEFAULT_CONFIG, DEFAULT_FOODS, DEFAULT_ROUTINE, KEY_FIELD, LEGACY_KEY, LOCAL_MODE_KEY, DEFAULT_MEALS, MEALS_KEY, STORE_KEY, STORE_PREFIX, TABLES } from './data.ts';
 import { $, nowIso } from './utils.ts';
 import { renderAccount, showView } from './shell.ts';
 import { fillForms, render } from './render.ts';
@@ -71,6 +71,12 @@ export function change(table: string, rows: Row | Row[]) {
 }
 
 export const pendingCount = () => TABLES.reduce((n, t) => n + Object.keys(pending[t]).length, 0);
+// Comidas del día configuradas en Config (texto separado por comas); sin valor usa las predeterminadas.
+export function meals(): string[] {
+  const list = [...new Set(String(db.config[MEALS_KEY] ?? '').split(',').map(m => m.trim()).filter(Boolean))];
+  return list.length ? list : DEFAULT_MEALS;
+}
+
 export const configRow = (key: string) => ({ key, value: db.config[key], description: CONFIG_DESCRIPTIONS[key] || '' });
 
 // Encola todo el contenido local para subirlo a una hoja nueva.
@@ -92,7 +98,7 @@ export function migrateLegacy() {
     list.forEach((e, i) => {
       const food = DEFAULT_FOODS[e.food];
       const amount = Number(e.amount);
-      if (!food || !(amount > 0) || !MEALS.includes(e.meal)) return;
+      if (!food || !(amount > 0) || !DEFAULT_MEALS.includes(e.meal)) return;
       queueRow('Registros', {
         id: `v1-${date}-${i}`, date, meal: e.meal, foodId: food.id, food: food.name, amount, unit: food.unit,
         ...macrosFor(food, amount), notes: '', deleted: false
