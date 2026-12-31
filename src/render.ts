@@ -1,9 +1,10 @@
 import * as Nutrition from './nutrition.ts';
-import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS_KEY } from './data.ts';
+import { CONFIG_FIELDS, DAY_NAMES, DEFAULT_CONFIG, EXTRAS, MACROS, MEALS_KEY, PROFILE_FIELDS } from './data.ts';
 import { $, addDays, dateKey, esc, labelCells, parseKey } from './utils.ts';
 import { db, meals } from './store.ts';
 import { renderAccount } from './shell.ts';
 import { activeFoods, activeTab, calendarSession, entriesOn, goal, hasValue, loggedSession, renderTabs, renderWorkout, sortedWeights, weekKeys } from './training.ts';
+import { dayKcalGoal } from './goals.ts';
 import { fmt1, fmtInt, round1, totals } from './nutrition.ts';
 
 // ---------- Render ----------
@@ -20,6 +21,7 @@ export function render() {
   renderHeader();
   renderCalendar();
   renderMetrics();
+  renderCardio();
   renderMeals();
   renderWeek();
   renderWeights();
@@ -153,10 +155,25 @@ export function moveCalendar(step: number) {
   }
 }
 
+export const cardioOn = (key: string) => db.cardio.filter(c => c.date === key);
+// Meta de kcal del día: base + parte de las kcal de cardio registradas.
+export function kcalGoalOn(key: string) {
+  const factor = Number(db.config.factor_reloj ?? DEFAULT_CONFIG.factor_reloj);
+  return dayKcalGoal(goal(MACROS[0]), cardioOn(key).reduce((s, c) => s + (Number(c.kcal) || 0), 0), Number.isFinite(factor) ? factor : DEFAULT_CONFIG.factor_reloj);
+}
+
+export function renderCardio() {
+  const list = cardioOn(dateKey(selectedDate));
+  const extra = kcalGoalOn(dateKey(selectedDate)) - goal(MACROS[0]);
+  $('cardioLabel').textContent = list.length ? `+${extra} kcal a la meta` : '';
+  $('cardioList').innerHTML = list.map(c => `<div class="entry"><div>${esc(c.activity)}<br><small>${c.minutes ? esc(c.minutes) + ' min · ' : ''}${Math.round(c.kcal)} kcal del reloj</small></div>` +
+    `<button type="button" class="link-btn" data-del-cardio="${esc(c.id)}" aria-label="Eliminar ${esc(c.activity)}">🗑️</button></div>`).join('');
+}
+
 export function renderMetrics() {
   const t = totals(entriesOn(dateKey(selectedDate)));
   $('metrics').innerHTML = MACROS.map(m => {
-    const g = goal(m);
+    const g = m.id === 'k' ? kcalGoalOn(dateKey(selectedDate)) : goal(m);
     const pct = g ? (t[m.id] / g) * 100 : 0;
     // Solo exceder las calorías es una alerta; más proteína no es un problema.
     const over = m.id === 'k' && pct > 105;
@@ -171,7 +188,7 @@ export function renderMetrics() {
 
 export function renderMiniStatus(t: Totals) {
   const [k, p] = [MACROS[0], MACROS[1]];
-  const gk = goal(k), gp = goal(p);
+  const gk = kcalGoalOn(dateKey(selectedDate)), gp = goal(p);
   const pct = gk ? (t.k / gk) * 100 : 0;
   const over = pct > 105;
   const left = over ? `excedido por ${round1(t.k - gk)}` : `faltan ${Math.max(0, round1(gk - t.k))}`;
@@ -330,6 +347,7 @@ export function updateUnit(resetAmount: boolean) {
 
 export function fillForms() {
   CONFIG_FIELDS.forEach(k => { $('cfg-' + k).value = String(db.config[k] ?? DEFAULT_CONFIG[k]); });
+  PROFILE_FIELDS.forEach(k => { $('cfg-' + k).value = db.config[k] == null ? '' : String(db.config[k]); });
   $('cfg-' + MEALS_KEY).value = meals().join(', ');
   fillWeightForm();
 }

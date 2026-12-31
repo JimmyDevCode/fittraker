@@ -41,13 +41,18 @@ export const GSheets = (() => {
         ['exercise', 'Ejercicio'], ['setNo', 'Serie'], ['weight', 'Peso (kg)'], ['reps', 'Reps'], ['rir', 'RIR'],
         ['notes', 'Notas'], ['createdAt', 'CreadoEn'], ['updatedAt', 'ActualizadoEn'], ['deleted', 'Eliminado']]
     },
+    Cardio: {
+      key: 'id',
+      fields: [['id', 'ID'], ['date', 'Fecha'], ['activity', 'Actividad'], ['minutes', 'Minutos'], ['kcal', 'Kcal (reloj)'],
+        ['notes', 'Notas'], ['createdAt', 'CreadoEn'], ['updatedAt', 'ActualizadoEn'], ['deleted', 'Eliminado']]
+    },
     Config: {
       key: 'key',
       fields: [['key', 'Clave'], ['value', 'Valor'], ['description', 'Descripción']]
     }
   };
   const NUMERIC = new Set(['amount', 'k', 'p', 'c', 'f', 'fiber', 'sugar', 'weight', 'waist', 'bodyFat', 'order', 'sets', 'repsMin',
-    'repsMax', 'setNo', 'reps', 'rir']);
+    'repsMax', 'setNo', 'reps', 'rir', 'minutes']);
   const DATE_FIELDS = new Set(['date']);
 
   let clientId = '';
@@ -288,6 +293,7 @@ export const GSheets = (() => {
       weights: t.Peso.rows.filter(w => w.date && w.weight && !w.deleted) as WeightLog[],
       routine: t.Rutina.rows.filter(x => x.id && x.name && x.session).map(x => ({ ...x, id: String(x.id) })) as RoutineItem[],
       sets: t.Series.rows.filter(x => x.id && x.date && x.exerciseId && !x.deleted).map(x => ({ ...x, id: String(x.id) })) as SetLog[],
+      cardio: t.Cardio.rows.filter(x => x.id && x.date && !x.deleted).map(x => ({ ...x, id: String(x.id) })) as CardioLog[],
       config
     };
   }

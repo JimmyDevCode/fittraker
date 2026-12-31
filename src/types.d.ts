@@ -47,8 +47,13 @@ interface SetLog {
   notes?: string; createdAt?: string; updatedAt?: string; deleted?: boolean;
 }
 
+interface CardioLog {
+  id: string; date: string; activity: string; minutes: number | null; kcal: number;
+  notes?: string; createdAt?: string; updatedAt?: string; deleted?: boolean;
+}
+
 interface Db {
-  entries: Entry[]; foods: Food[]; weights: WeightLog[]; routine: RoutineItem[]; sets: SetLog[];
+  entries: Entry[]; foods: Food[]; weights: WeightLog[]; routine: RoutineItem[]; sets: SetLog[]; cardio: CardioLog[];
   config: Record<string, number | string>;
 }
 

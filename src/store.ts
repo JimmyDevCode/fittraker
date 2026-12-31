@@ -18,7 +18,7 @@ export let account: Account | null;
 export const emptyPending = () => Object.fromEntries(TABLES.map(t => [t, {}]));
 export const defaultDb = () => ({
   entries: [], foods: DEFAULT_FOODS.map(f => ({ ...f })), weights: [], config: { ...DEFAULT_CONFIG },
-  routine: DEFAULT_ROUTINE.map(x => ({ ...x })), sets: []
+  routine: DEFAULT_ROUTINE.map(x => ({ ...x })), sets: [], cardio: []
 });
 export const storeKey = () => (account?.email ? `${STORE_PREFIX}${account.email.toLowerCase()}` : STORE_KEY);
 
@@ -53,6 +53,7 @@ export function applyRow(table: string, row: Row) {
   else if (table === 'Alimentos') upsertBy(db.foods, 'id', row, false);
   else if (table === 'Registros') upsertBy(db.entries, 'id', row, row.deleted);
   else if (table === 'Rutina') upsertBy(db.routine, 'id', row, false);
+  else if (table === 'Cardio') upsertBy(db.cardio, 'id', row, row.deleted);
   else if (table === 'Series') upsertBy(db.sets, 'id', row, row.deleted);
   else upsertBy(db.weights, 'date', row, row.deleted);
 }
@@ -86,6 +87,7 @@ export function queueEverything() {
   db.entries.forEach(r => queueRow('Registros', { ...r }));
   db.weights.forEach(r => queueRow('Peso', { ...r }));
   db.sets.forEach(r => queueRow('Series', { ...r }));
+  db.cardio.forEach(r => queueRow('Cardio', { ...r }));
   Object.keys(db.config).forEach(k => queueRow('Config', configRow(k)));
 }
 
@@ -165,7 +167,8 @@ export async function pull() {
     weights: data.weights,
     config: { ...DEFAULT_CONFIG, ...data.config },
     routine: data.routine.length ? data.routine : defaultDb().routine,
-    sets: data.sets
+    sets: data.sets,
+    cardio: data.cardio
   };
   TABLES.forEach(t => Object.values(pending[t]).forEach(row => applyRow(t, row)));
   persist();

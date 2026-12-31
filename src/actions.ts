@@ -1,5 +1,5 @@
 import * as Nutrition from './nutrition.ts';
-import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, GOAL_PRESETS, MACROS, MAINTENANCE_KCAL_PER_KG, MEALS_KEY } from './data.ts';
+import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS_KEY, PROFILE_FIELDS } from './data.ts';
 import { $, addDays, dateKey, newId, numOrNull, parseKey, scrollBehavior, slug } from './utils.ts';
 import { account, change, connectGoogle, db, meals, signOut, sync } from './store.ts';
 import { startLocal } from './shell.ts';
@@ -8,6 +8,7 @@ import { alertText, fillMealSelect, fillWeightForm, moveCalendar, renderFoodTabl
 import { addFromCatalog, loadCatalog, renderCatalog } from './catalog.ts';
 import { closeScan, lookupBarcode, pendingFoodSource, presentFood, setPendingFoodSource, setScanStatus, startScan, stopScan, toast } from './scanner.ts';
 import { addToShopping, clearDoneShopping, nameResults, removeShopItem, renderShopping, saveShopping, searchByName, shopping } from './shopping.ts';
+import { GOALS, goalPlan, observedTdee, type GoalId } from './goals.ts';
 import { macrosFor } from './nutrition.ts';
 import { GSheets } from './sheets.ts';
 
@@ -246,25 +247,47 @@ export function bindEvents() {
   };
   $('foodCancel').onclick = resetFoodForm;
 
-  $('goalPreset').onchange = () => {
-    const preset = GOAL_PRESETS[$('goalPreset').value];
-    if (!preset) return;
+  const fillGoalPlan = () => {
+    const goal = $('goalPreset').value as GoalId;
+    if (!GOALS[goal]) return;
+    const num = (k: string) => Number($('cfg-' + k).value);
     const last = sortedWeights().filter(w => !w.deleted).at(-1);
-    const kg = last ? last.weight : Number(db.config.peso_inicial_kg);
-    if (!(kg > 0)) return;
-    const kcal = Math.round(kg * MAINTENANCE_KCAL_PER_KG * preset.kcalFactor / 10) * 10;
-    const protein = Math.round(kg * preset.protein), fat = Math.round(kg * preset.fat);
-    const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-    $('cfg-meta_kcal').value = String(kcal);
-    $('cfg-meta_proteina').value = String(protein);
-    $('cfg-meta_carbohidratos').value = String(carbs);
-    $('cfg-meta_grasas').value = String(fat);
-    $('goalPresetHint').textContent = `${preset.label} con ${kg} kg: ${kcal} kcal · ${protein} g proteína · ${carbs} g carbos · ${fat} g grasas. Ajusta si quieres y guarda.`;
+    const profile = { weightKg: last ? last.weight : num('peso_inicial_kg'), heightM: num('altura_m'), age: num('edad'), male: $('cfg-sexo').value === '1', activity: num('actividad') };
+    if (!(profile.age > 0 && $('cfg-sexo').value !== '' && profile.activity > 0 && profile.weightKg > 0 && profile.heightM > 0)) {
+      $('goalPresetHint').textContent = 'Completa edad, sexo y actividad para calcular tus metas.';
+      return;
+    }
+    const kcalByDate: Record<string, number> = {};
+    db.entries.forEach(e => { kcalByDate[e.date] = (kcalByDate[e.date] || 0) + (Number(e.k) || 0); });
+    const plan = goalPlan(goal, profile, observedTdee(db.weights, kcalByDate, dateKey(new Date())));
+    $('cfg-meta_kcal').value = String(plan.kcal);
+    $('cfg-meta_proteina').value = String(plan.protein);
+    $('cfg-meta_carbohidratos').value = String(plan.carbs);
+    $('cfg-meta_grasas').value = String(plan.fat);
+    $('goalPresetHint').textContent = `${GOALS[goal].label} (${GOALS[goal].hint}): gasto ${plan.source} ${plan.tdee} kcal con ${profile.weightKg} kg; proteína sobre ${plan.refWeight} kg de referencia. Ajusta si quieres y guarda.`;
+  };
+  ['goalPreset', 'cfg-edad', 'cfg-sexo', 'cfg-actividad', 'cfg-altura_m'].forEach(id => { $(id).onchange = fillGoalPlan; });
+
+  $('cardioForm').onsubmit = e => {
+    e.preventDefault();
+    const kcal = numOrNull($('cardioKcal').value);
+    if (!((kcal as number) > 0)) return;
+    change('Cardio', {
+      id: newId(), date: dateKey(selectedDate), activity: $('cardioActivity').value, minutes: numOrNull($('cardioMinutes').value),
+      kcal, notes: '', deleted: false
+    });
+    $('cardioKcal').value = '';
+    $('cardioMinutes').value = '';
+  };
+  $('cardioList').onclick = (e: DomEvent<PointerEvent>) => {
+    const b = e.target.closest('[data-del-cardio]');
+    const c = b && db.cardio.find(x => x.id === b.dataset.delCardio);
+    if (c) change('Cardio', { ...c, deleted: true });
   };
 
   $('goalsForm').onsubmit = e => {
     e.preventDefault();
-    const rows: { key: string, value: number | string | null, description: string }[] = CONFIG_FIELDS.map(key => ({ key, value: numOrNull($('cfg-' + key).value) }))
+    const rows: { key: string, value: number | string | null, description: string }[] = [...CONFIG_FIELDS, ...PROFILE_FIELDS].map(key => ({ key, value: numOrNull($('cfg-' + key).value) }))
       .filter(r => r.value != null && r.value !== Number(db.config[r.key]))
       .map(r => ({ ...r, description: CONFIG_DESCRIPTIONS[r.key] || '' }));
     const mealList = [...new Set($('cfg-' + MEALS_KEY).value.split(',').map(m => m.trim()).filter(Boolean))].join(', ');

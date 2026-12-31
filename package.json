@@ -6,7 +6,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p . && tsc -p tsconfig.sw.json && tsc -p tsconfig.node.json",
-    "test": "node --test test/nutrition.test.ts"
+    "test": "node --test test/nutrition.test.ts test/goals.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -9,8 +9,8 @@ export const TIPS_KEY = 'fittracker-tips-vistos';
 export const DEFAULT_MEALS = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena'];
 export const MEALS_KEY = 'comidas';
 export const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-export const TABLES = ['Alimentos', 'Config', 'Registros', 'Peso', 'Rutina', 'Series'];
-export const KEY_FIELD: Record<string, string> = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id' };
+export const TABLES = ['Alimentos', 'Config', 'Registros', 'Peso', 'Rutina', 'Series', 'Cardio'];
+export const KEY_FIELD: Record<string, string> = { Alimentos: 'id', Registros: 'id', Peso: 'date', Config: 'key', Rutina: 'id', Series: 'id', Cardio: 'id' };
 export const MACROS: { id: MacroId, label: string, unit: string, goal: string }[] = [
   { id: 'k', label: 'Calorías', unit: 'kcal', goal: 'meta_kcal' },
   { id: 'p', label: 'Proteína', unit: 'g', goal: 'meta_proteina' },
@@ -22,8 +22,10 @@ export const EXTRAS: { id: NutrientId, label: string, icon: string }[] = [
   { id: 'fiber', label: 'Fibra', icon: '🌾' },
   { id: 'sugar', label: 'Azúcares', icon: '🍬' }
 ];
-export const CONFIG_FIELDS = ['meta_kcal', 'meta_proteina', 'meta_carbohidratos', 'meta_grasas', 'altura_m', 'peso_inicial_kg', 'meta_sesiones_semana'];
-export const DEFAULT_CONFIG: Record<string, number> = { meta_kcal: 2200, meta_proteina: 160, meta_carbohidratos: 220, meta_grasas: 73, altura_m: 1.7, peso_inicial_kg: 87, meta_sesiones_semana: 4 };
+export const CONFIG_FIELDS = ['meta_kcal', 'meta_proteina', 'meta_carbohidratos', 'meta_grasas', 'altura_m', 'peso_inicial_kg', 'meta_sesiones_semana', 'factor_reloj'];
+// Sin valor por defecto: los pide el selector de objetivo.
+export const PROFILE_FIELDS = ['edad', 'sexo', 'actividad'];
+export const DEFAULT_CONFIG: Record<string, number> = { meta_kcal: 2200, meta_proteina: 160, meta_carbohidratos: 220, meta_grasas: 73, altura_m: 1.7, peso_inicial_kg: 87, meta_sesiones_semana: 4, factor_reloj: 0.75 };
 export const CONFIG_DESCRIPTIONS: Record<string, string> = {
   meta_kcal: 'Meta diaria de calorías (kcal)',
   meta_proteina: 'Meta diaria de proteína (g)',
@@ -32,6 +34,10 @@ export const CONFIG_DESCRIPTIONS: Record<string, string> = {
   altura_m: 'Altura en metros',
   peso_inicial_kg: 'Peso al iniciar el plan (kg)',
   meta_sesiones_semana: 'Sesiones de entreno por semana para mantener la racha',
+  edad: 'Edad en años (para estimar el gasto calórico)',
+  sexo: 'Sexo para estimar el gasto calórico (1 = hombre, 0 = mujer)',
+  actividad: 'Factor de actividad diaria sin contar cardio (1.2 sedentario, 1.375 ligero, 1.55 moderado, 1.725 alto)',
+  factor_reloj: 'Fracción de las kcal del reloj que se suman a la meta del día (los relojes sobreestiman)',
   comidas: 'Comidas del día, en orden y separadas por coma',
   bloque: 'Bloque de especialización activo: brazos, hombros o dominadas',
   bloque_inicio: 'Fecha de inicio del bloque (vacío = sin bloque)',
@@ -198,11 +204,3 @@ export const DEFAULT_ROUTINE_ROWS: [string, string, string, number, string, stri
 ];
 export const DEFAULT_ROUTINE: RoutineItem[] = DEFAULT_ROUTINE_ROWS.map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
   ({ id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes, active: true }));
-
-// Mantenimiento ≈ 33 kcal/kg (actividad moderada-alta); proteína y grasa por kg, carbohidratos = resto.
-export const GOAL_PRESETS: Record<string, { label: string, kcalFactor: number, protein: number, fat: number }> = {
-  cut: { label: 'Definición', kcalFactor: 0.8, protein: 2.2, fat: 0.8 },
-  recomp: { label: 'Recomposición', kcalFactor: 1, protein: 2, fat: 0.9 },
-  bulk: { label: 'Volumen', kcalFactor: 1.1, protein: 1.8, fat: 1 }
-};
-export const MAINTENANCE_KCAL_PER_KG = 33;
