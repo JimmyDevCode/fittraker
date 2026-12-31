@@ -198,3 +198,11 @@ export const DEFAULT_ROUTINE_ROWS: [string, string, string, number, string, stri
 ];
 export const DEFAULT_ROUTINE: RoutineItem[] = DEFAULT_ROUTINE_ROWS.map(([id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes]) =>
   ({ id, session, day, order, name, muscle, sets, repsMin, repsMax, rirTarget, warmup, notes, active: true }));
+
+// Mantenimiento ≈ 33 kcal/kg (actividad moderada-alta); proteína y grasa por kg, carbohidratos = resto.
+export const GOAL_PRESETS: Record<string, { label: string, kcalFactor: number, protein: number, fat: number }> = {
+  cut: { label: 'Definición', kcalFactor: 0.8, protein: 2.2, fat: 0.8 },
+  recomp: { label: 'Recomposición', kcalFactor: 1, protein: 2, fat: 0.9 },
+  bulk: { label: 'Volumen', kcalFactor: 1.1, protein: 1.8, fat: 1 }
+};
+export const MAINTENANCE_KCAL_PER_KG = 33;

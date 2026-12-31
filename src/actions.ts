@@ -1,9 +1,9 @@
 import * as Nutrition from './nutrition.ts';
-import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, MACROS, MEALS_KEY } from './data.ts';
+import { CONFIG_DESCRIPTIONS, CONFIG_FIELDS, EXTRAS, GOAL_PRESETS, MACROS, MAINTENANCE_KCAL_PER_KG, MEALS_KEY } from './data.ts';
 import { $, addDays, dateKey, newId, numOrNull, parseKey, scrollBehavior, slug } from './utils.ts';
 import { account, change, connectGoogle, db, meals, signOut, sync } from './store.ts';
 import { startLocal } from './shell.ts';
-import { bindWorkoutEvents, entriesOn, goTab, hasValue } from './training.ts';
+import { bindWorkoutEvents, entriesOn, goTab, hasValue, sortedWeights } from './training.ts';
 import { alertText, fillMealSelect, fillWeightForm, moveCalendar, renderFoodTable, selectDate, selectedDate, toggleCalendar, updateUnit } from './render.ts';
 import { addFromCatalog, loadCatalog, renderCatalog } from './catalog.ts';
 import { closeScan, lookupBarcode, pendingFoodSource, presentFood, setPendingFoodSource, setScanStatus, startScan, stopScan, toast } from './scanner.ts';
@@ -245,6 +245,22 @@ export function bindEvents() {
     saveFood();
   };
   $('foodCancel').onclick = resetFoodForm;
+
+  $('goalPreset').onchange = () => {
+    const preset = GOAL_PRESETS[$('goalPreset').value];
+    if (!preset) return;
+    const last = sortedWeights().filter(w => !w.deleted).at(-1);
+    const kg = last ? last.weight : Number(db.config.peso_inicial_kg);
+    if (!(kg > 0)) return;
+    const kcal = Math.round(kg * MAINTENANCE_KCAL_PER_KG * preset.kcalFactor / 10) * 10;
+    const protein = Math.round(kg * preset.protein), fat = Math.round(kg * preset.fat);
+    const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+    $('cfg-meta_kcal').value = String(kcal);
+    $('cfg-meta_proteina').value = String(protein);
+    $('cfg-meta_carbohidratos').value = String(carbs);
+    $('cfg-meta_grasas').value = String(fat);
+    $('goalPresetHint').textContent = `${preset.label} con ${kg} kg: ${kcal} kcal · ${protein} g proteína · ${carbs} g carbos · ${fat} g grasas. Ajusta si quieres y guarda.`;
+  };
 
   $('goalsForm').onsubmit = e => {
     e.preventDefault();
